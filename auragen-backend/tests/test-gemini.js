@@ -1,25 +1,27 @@
 // ============================================================
 // GEMINI CONNECTION TEST
 // Run before anything else to confirm your API key works.
-// Usage: node test-gemini.js
+// Usage: node tests/test-gemini.js
 // ============================================================
 
 import "dotenv/config";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { HumanMessage } from "@langchain/core/messages";
 
+const modelName = process.env.GEMINI_FAST_MODEL || "gemini-3-flash-preview";
+
 const llm = new ChatGoogleGenerativeAI({
-    model: "gemini-1.5-flash",   // Use flash for quick test (cheaper)
+    model: modelName,   // Use flash for quick test (cheaper)
     temperature: 0.2,
-    googleApiKey: process.env.GEMINI_API_KEY,
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
 });
 
-console.log("🧪 Testing Gemini connection...\n");
+console.log(`🧪 Testing Gemini connection (${modelName})...\n`);
 
 try {
     const response = await llm.invoke([
         new HumanMessage(
-            'Reply with ONLY this JSON, nothing else: {"status": "working", "model": "gemini-1.5-flash"}'
+            `Reply with ONLY this JSON, nothing else: {"status": "working", "model": "${modelName}"}`
         ),
     ]);
 

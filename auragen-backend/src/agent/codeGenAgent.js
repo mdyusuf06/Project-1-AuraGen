@@ -12,17 +12,18 @@ export class CodeGenAgent {
     constructor() {
 
         // ── Initialize Gemini Model ───────────────────────────────
+        const modelName = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
         this.llm = new ChatGoogleGenerativeAI({
-            model: "gemini-1.5-pro",      // Most capable Gemini model
+            model: modelName,              // Capable Gemini model
             temperature: 0.2,              // Low = consistent, predictable code
             maxOutputTokens: 4096,         // Allow large component generation
-            googleApiKey: process.env.GEMINI_API_KEY,
+            apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
         });
 
         this.parser = new CodeGenOutputParser();
         this.systemPrompt = buildSystemPrompt();
 
-        console.log("[CodeGenAgent] ✅ Initialized with Gemini 1.5 Pro");
+        console.log(`[CodeGenAgent] ✅ Initialized with ${modelName}`);
     }
 
     /**

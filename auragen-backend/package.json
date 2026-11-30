@@ -4,7 +4,10 @@
     "type": "module",
     "scripts": {
         "dev": "nodemon src/server.js",
-        "start": "node src/server.js"
+        "start": "node src/server.js",
+        "test": "node --test tests/unit.test.js",
+        "test:client": "node tests/test-client.js",
+        "test:gemini": "node tests/test-gemini.js"
     },
     "dependencies": {
         "@langchain/google-genai": "^0.1.0",

@@ -1,7 +1,7 @@
 // ============================================================
 // FULL PIPELINE TEST CLIENT
 // Simulates a frustrated user and tests the complete backend.
-// Usage: node test-client.js  (run after: npm run dev)
+// Usage: node tests/test-client.js  (run after: npm run dev)
 // ============================================================
 
 import WebSocket from "ws";

@@ -10,18 +10,19 @@ import { CodeGenOutputParser } from "./outputParser.js";
 
 export class StreamingCodeGenAgent {
     constructor() {
+        const modelName = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
         this.llm = new ChatGoogleGenerativeAI({
-            model: "gemini-1.5-pro",
+            model: modelName,
             temperature: 0.2,
             maxOutputTokens: 4096,
-            googleApiKey: process.env.GEMINI_API_KEY,
+            apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
             streaming: true,            // ← Enable token-by-token streaming
         });
 
         this.parser = new CodeGenOutputParser();
         this.systemPrompt = buildSystemPrompt();
 
-        console.log("[StreamingAgent] ✅ Initialized with Gemini streaming");
+        console.log(`[StreamingAgent] ✅ Initialized with ${modelName} streaming`);
     }
 
     /**
