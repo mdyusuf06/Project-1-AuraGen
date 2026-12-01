@@ -311,6 +311,38 @@ console.log("=================================================================")
   console.log("✅ Test 7 Passed: Pre-UI-swap capture simulation preserves 100% of typed user data.");
 }
 
+// -----------------------------------------------------------------------------
+// Test 8: Map/Set Collections & Structured Error Object Serialization
+// -----------------------------------------------------------------------------
+{
+  const collectionState = {
+    selectedAccounts: new Set(["checking", "brokerage"]),
+    accountBalances: new Map([
+      ["checking", 24500],
+      ["brokerage", 112000]
+    ])
+  };
+
+  const snap = serializeFormState({
+    formId: "wealth-collections",
+    values: collectionState,
+    errors: {
+      selectedAccounts: { message: "At least one verified account is required", code: "REQ" }
+    },
+    focusedField: "selectedAccounts",
+    schema: ALL_FORM_FIELDS
+  });
+
+  const accField = snap.fields.find((f) => f.name === "selectedAccounts");
+  const balField = snap.fields.find((f) => f.name === "accountBalances");
+
+  assert.deepEqual(accField.value, ["checking", "brokerage"]);
+  assert.deepEqual(balField.value, { checking: 24500, brokerage: 112000 });
+  assert.equal(accField.error, "At least one verified account is required");
+
+  console.log("✅ Test 8 Passed: Map/Set collections & structured errors deeply serialized cleanly.");
+}
+
 console.log("=================================================================");
-console.log("🎉 All 7 useFormState Architecture & Serialization Tests Passed!");
+console.log("🎉 All 8 useFormState Architecture & Serialization Tests Passed!");
 console.log("=================================================================");

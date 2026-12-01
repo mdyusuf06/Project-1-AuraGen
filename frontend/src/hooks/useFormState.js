@@ -141,17 +141,41 @@ export function deepSerialize(val, seen = new WeakSet(), depth = 0) {
     return null;
   }
 
-  // 3. Date objects
+  // 3. Date, RegExp, Error, Map, and Set objects
   if (val instanceof Date) {
     return isNaN(val.getTime()) ? null : val.toISOString();
   }
 
-  // 4. Objects and Arrays: Cycle detection & deep serialization
+  if (val instanceof RegExp) {
+    return val.toString();
+  }
+
+  if (val instanceof Error) {
+    return { name: val.name, message: val.message };
+  }
+
+  // 4. Objects, Collections, and Arrays: Cycle detection & deep serialization
   if (valType === "object") {
     if (seen.has(val)) {
       return "[Circular]";
     }
     seen.add(val);
+
+    if (val instanceof Set) {
+      const res = [];
+      for (const item of val) {
+        res.push(deepSerialize(item, seen, depth + 1));
+      }
+      return res;
+    }
+
+    if (val instanceof Map) {
+      const res = {};
+      for (const [mapKey, mapVal] of val.entries()) {
+        res[String(mapKey)] = deepSerialize(mapVal, seen, depth + 1);
+      }
+      return res;
+    }
 
     // Arrays
     if (Array.isArray(val)) {
@@ -179,6 +203,18 @@ export function deepSerialize(val, seen = new WeakSet(), depth = 0) {
   }
 
   return String(val);
+}
+
+function serializeErrorValue(rawErr) {
+  if (!rawErr) return null;
+  if (typeof rawErr === "string") return rawErr;
+  if (typeof rawErr === "object" && "message" in rawErr && rawErr.message) {
+    return String(rawErr.message);
+  }
+  if (typeof rawErr === "object") {
+    return JSON.stringify(deepSerialize(rawErr));
+  }
+  return String(rawErr);
 }
 
 /**
@@ -223,7 +259,7 @@ export function serializeFormState({
 
     const rawVal = cleanValues[name];
     const serializedVal = deepSerialize(rawVal !== undefined ? rawVal : "");
-    const err = cleanErrors[name] ? String(cleanErrors[name]) : null;
+    const err = serializeErrorValue(cleanErrors[name]);
 
     const isCompleted =
       serializedVal !== "" &&
@@ -265,7 +301,7 @@ export function serializeFormState({
         label: formatFieldLabel(k),
         type: inferFieldType(serializedVal),
         value: serializedVal,
-        error: cleanErrors[k] ? String(cleanErrors[k]) : null,
+        error: serializeErrorValue(cleanErrors[k]),
         section: "custom"
       });
     }
@@ -430,17 +466,43 @@ export function useFormState(options = {}) {
     setTouched((prev) => ({ ...prev, [fieldName]: true }));
   }, []);
 
-  const handleChange = useCallback((e) => {
+  const handleChange = useCallback((arg1, arg2) => {
     setIsDirty(true);
-    if (!e || typeof e !== "object") return;
 
-    // Support both SyntheticEvent and direct (name, value) signatures
-    if ("target" in e && e.target) {
-      const { name, value, type, checked } = e.target;
+    // Direct (name, value) signature
+    if (typeof arg1 === "string") {
+      setInternalValues((prev) => {
+        if (prev[arg1] === arg2) return prev;
+        return { ...prev, [arg1]: arg2 };
+      });
+      return;
+    }
+
+    if (!arg1 || typeof arg1 !== "object") return;
+
+    // SyntheticEvent signature
+    if ("target" in arg1 && arg1.target) {
+      const { name, value, type, checked } = arg1.target;
       const finalVal = type === "checkbox" ? checked : value;
-      setInternalValues((prev) => ({ ...prev, [name]: finalVal }));
+      setInternalValues((prev) => {
+        if (prev[name] === finalVal) return prev;
+        return { ...prev, [name]: finalVal };
+      });
     }
   }, []);
+
+  const runValidation = useCallback(() => {
+    if (typeof validate !== "function") return { isValid: true, errors: currentErrors };
+    const result = validate(stateRef.current.values) || {};
+    const nextErrors = result.errors && typeof result.errors === "object" ? result.errors : result;
+    if (!isErrorsControlled && nextErrors && typeof nextErrors === "object") {
+      setInternalErrors(nextErrors);
+    }
+    return {
+      isValid: Object.keys(nextErrors || {}).length === 0,
+      errors: nextErrors || {}
+    };
+  }, [validate, currentErrors, isErrorsControlled]);
 
   const resetForm = useCallback((nextValues = null) => {
     const base = createInitialFormValues();
@@ -508,6 +570,7 @@ export function useFormState(options = {}) {
     handleFieldFocus,
     handleFieldBlur,
     handleChange,
+    runValidation,
     resetForm,
 
     // 4. Instant Serialization Utilities
