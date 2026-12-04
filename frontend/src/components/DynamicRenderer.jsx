@@ -1,8 +1,95 @@
 "use client";
 
-import React, { Component, useMemo, useState, useCallback, Suspense } from "react";
+import React, { Component, useMemo, useState, useCallback, useRef, useEffect, Suspense } from "react";
 import PropTypes from "prop-types";
 import { compileSafeComponent, DEFAULT_ALLOWED_DS } from "../utils/safeCompiler.js";
+
+/**
+ * Extracts a flat { [fieldName]: value } map from either a serialized
+ * useFormState schema ({ formId, fields: [...], focusedField }) or a plain
+ * key-value dictionary so compiled LLM wizards always receive clean initialValues.
+ *
+ * @param {Object} [initialValues={}]
+ * @param {Object|null} [formState=null]
+ * @returns {Object} Flat pre-fill dictionary for generated wizard components
+ */
+export function extractInitialValues(initialValues = {}, formState = null) {
+  const extracted = {};
+
+  const applySchemaFields = (schemaObj) => {
+    if (!schemaObj || !Array.isArray(schemaObj.fields)) return;
+    for (let i = 0; i < schemaObj.fields.length; i++) {
+      const f = schemaObj.fields[i];
+      if (f && typeof f.name === "string") {
+        extracted[f.name] = f.value !== undefined && f.value !== null ? f.value : "";
+      }
+    }
+  };
+
+  applySchemaFields(formState);
+
+  if (initialValues && typeof initialValues === "object") {
+    if (Array.isArray(initialValues.fields)) {
+      applySchemaFields(initialValues);
+    } else {
+      const keys = Object.keys(initialValues);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        extracted[k] = initialValues[k] !== undefined && initialValues[k] !== null ? initialValues[k] : "";
+      }
+    }
+  }
+
+  return extracted;
+}
+
+/**
+ * Normalizes any onChange payload emitted by an AI-generated React wizard into
+ * a flat { [fieldName]: value } patch object.
+ *
+ * Supports:
+ * 1. onChange({ annualIncome: "180000", ... })  -> full/partial object
+ * 2. onChange("annualIncome", "180000")         -> (fieldName, value) tuple
+ * 3. onChange(syntheticEvent)                   -> DOM/React event.target
+ * 4. onChange({ name: "annualIncome", value })  -> field descriptor payload
+ *
+ * @param {*} arg1
+ * @param {*} [arg2]
+ * @returns {Object} Normalized key-value update patch
+ */
+export function normalizeWizardChangePayload(arg1, arg2) {
+  if (typeof arg1 === "string" && arg1.trim()) {
+    return { [arg1]: arg2 };
+  }
+
+  if (!arg1 || typeof arg1 !== "object") {
+    return {};
+  }
+
+  // React SyntheticEvent / DOM Event shape
+  if ("target" in arg1 && arg1.target && typeof arg1.target === "object") {
+    const { name, id, value, type, checked } = arg1.target;
+    const fieldKey = name || id;
+    if (fieldKey) {
+      return { [fieldKey]: type === "checkbox" ? Boolean(checked) : value };
+    }
+    return {};
+  }
+
+  // Descriptor object shape: { name: "annualIncome", value: "180000" } or { field: "...", value: "..." }
+  const keys = Object.keys(arg1);
+  if (
+    keys.length <= 3 &&
+    "value" in arg1 &&
+    (typeof arg1.name === "string" || typeof arg1.field === "string")
+  ) {
+    const fieldKey = arg1.name || arg1.field;
+    return { [fieldKey]: arg1.value };
+  }
+
+  // Direct key-value map: { annualIncome: "180000", ... }
+  return { ...arg1 };
+}
 
 /**
  * =============================================================================
@@ -230,8 +317,10 @@ GlowingSkeletonLoader.propTypes = {
 export default function DynamicRenderer({
   code,
   initialValues = {},
+  formState = null,
   onChange,
   onSubmit,
+  onCancel,
   fallback,
   suspenseFallback,
   allowedDS,
@@ -240,6 +329,60 @@ export default function DynamicRenderer({
   className = ""
 }) {
   const [retryNonce, setRetryNonce] = useState(0);
+
+  // Extract flat pre-fill dictionary from useFormState schema or plain initialValues
+  const resolvedInitialValues = useMemo(
+    () => extractInitialValues(initialValues, formState),
+    [initialValues, formState]
+  );
+
+  // Keep latest synced wizard state so partial patches merge cleanly with central state
+  const syncedValuesRef = useRef(resolvedInitialValues);
+  useEffect(() => {
+    syncedValuesRef.current = {
+      ...syncedValuesRef.current,
+      ...resolvedInitialValues
+    };
+  }, [resolvedInitialValues]);
+
+  // Unified onChange handler that normalizes any AI wizard emission and syncs back to parent state
+  const handleUnifiedChange = useCallback(
+    (arg1, arg2) => {
+      const patch = normalizeWizardChangePayload(arg1, arg2);
+      if (Object.keys(patch).length === 0) return;
+
+      const mergedValues = {
+        ...syncedValuesRef.current,
+        ...patch
+      };
+      syncedValuesRef.current = mergedValues;
+
+      if (typeof onChange === "function") {
+        onChange(mergedValues, patch);
+      }
+    },
+    [onChange]
+  );
+
+  // Unified onSubmit handler ensuring accumulated wizard edits are preserved on final submit
+  const handleUnifiedSubmit = useCallback(
+    (submittedPayload) => {
+      const patch =
+        submittedPayload && typeof submittedPayload === "object" && !("target" in submittedPayload)
+          ? submittedPayload
+          : {};
+      const finalValues = {
+        ...syncedValuesRef.current,
+        ...patch
+      };
+      syncedValuesRef.current = finalValues;
+
+      if (typeof onSubmit === "function") {
+        onSubmit(finalValues);
+      }
+    },
+    [onSubmit]
+  );
 
   // Compile raw code string via safeCompiler utility with Babel standalone & sandbox
   const { Component: CompiledComponent, compileError } = useMemo(() => {
@@ -342,9 +485,11 @@ export default function DynamicRenderer({
         <Suspense fallback={suspenseFallback || <GlowingSkeletonLoader minHeight={minHeight} />}>
           {CompiledComponent ? (
             <CompiledComponent
-              initialValues={initialValues}
-              onChange={onChange}
-              onSubmit={onSubmit}
+              initialValues={resolvedInitialValues}
+              formState={formState}
+              onChange={handleUnifiedChange}
+              onSubmit={handleUnifiedSubmit}
+              onCancel={onCancel}
             />
           ) : (
             <GlowingSkeletonLoader minHeight={minHeight} />
@@ -367,12 +512,17 @@ DynamicRenderer.propTypes = {
   code: PropTypes.string.isRequired,
 
   /**
-   * Initial values/state object injected into the compiled component.
+   * Initial values/state object or useFormState snapshot injected into the compiled component.
    */
   initialValues: PropTypes.object,
 
   /**
-   * Event handler callback when inputs/values change inside the compiled component.
+   * Optional serialized formState schema from useFormState.js ({ formId, fields, focusedField }).
+   */
+  formState: PropTypes.object,
+
+  /**
+   * Unified event handler callback when inputs/values change inside the compiled component.
    */
   onChange: PropTypes.func,
 
@@ -380,6 +530,11 @@ DynamicRenderer.propTypes = {
    * Event handler callback when the compiled component submits data.
    */
   onSubmit: PropTypes.func,
+
+  /**
+   * Optional cancel/revert handler forwarded to the compiled component.
+   */
+  onCancel: PropTypes.func,
 
   /**
    * Fallback UI element, node, or render function displayed on compilation
@@ -425,8 +580,10 @@ DynamicRenderer.propTypes = {
 
 DynamicRenderer.defaultProps = {
   initialValues: {},
+  formState: null,
   onChange: undefined,
   onSubmit: undefined,
+  onCancel: undefined,
   fallback: null,
   suspenseFallback: null,
   minHeight: "460px",

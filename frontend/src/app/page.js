@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useWebSocket } from "../hooks/useWebSocket";
 import { useTelemetry } from "../hooks/useTelemetry";
+import { useFormState } from "../hooks/useFormState";
 import TelemetryHUD from "../components/TelemetryHUD";
 import FinancialForm from "../components/FinancialForm";
 import ConversationalWizard from "../components/ConversationalWizard";
@@ -25,7 +26,7 @@ import {
   wizardMorphVariant,
   revertMorphVariant
 } from "../animation";
-import { createInitialFormValues } from "../data/financialFormSchema";
+import { ALL_FORM_FIELDS } from "../data/financialFormSchema";
 
 const DEFAULT_THRESHOLD = Number(process.env.NEXT_PUBLIC_COGNITIVE_LOAD_THRESHOLD || 70);
 const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8080";
@@ -181,8 +182,64 @@ export default function AuraGenDemoPage() {
   // UI Morphing & Loading State: "form" | "loading" | "wizard" | "fallback-template"
   const [viewMode, setViewMode] = useState("form");
   const [showSimplifyingOverlay, setShowSimplifyingOverlay] = useState(false);
-  const [sharedFormValues, setSharedFormValues] = useState(() => createInitialFormValues());
   const [wizardKey, setWizardKey] = useState(0);
+
+  // Central Form State Architect (useFormState): deeply serializes React state before UI swap
+  const {
+    formState,
+    values: sharedFormValues,
+    setValues: setSharedFormValues,
+    setFocusedField: setCentralFocusedField,
+    serialize: serializeCentralFormState
+  } = useFormState({
+    formId: "financial-application-commercial",
+    schema: ALL_FORM_FIELDS,
+    initialFocusedField: activeField
+  });
+
+  // Extract pre-fill initialValues from useFormState's serialized schema
+  const extractedWizardInitialValues = useMemo(() => {
+    const prefilled = {};
+    if (Array.isArray(formState?.fields)) {
+      for (let i = 0; i < formState.fields.length; i++) {
+        const f = formState.fields[i];
+        prefilled[f.name] = f.value;
+      }
+    }
+    return prefilled;
+  }, [formState]);
+
+  // Unified onChange handler: syncs any new data typed inside DynamicRenderer / wizards back into central state
+  const handleUnifiedWizardChange = useCallback(
+    (updatedValues, changedPatch) => {
+      if (!updatedValues || typeof updatedValues !== "object") return;
+      const incoming =
+        changedPatch && typeof changedPatch === "object" ? changedPatch : updatedValues;
+
+      setSharedFormValues((prev) => {
+        let hasDiff = false;
+        const keys = Object.keys(incoming);
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i];
+          if (prev[k] !== incoming[k]) {
+            hasDiff = true;
+            break;
+          }
+        }
+        return hasDiff ? { ...prev, ...incoming } : prev;
+      });
+
+      setFormContext((prev) => {
+        const nextValues = { ...(prev?.values || {}), ...incoming };
+        return {
+          ...prev,
+          values: nextValues,
+          formStateSnapshot: serializeCentralFormState({ values: nextValues })
+        };
+      });
+    },
+    [setSharedFormValues, serializeCentralFormState]
+  );
 
   // Accessibility & Diagnostics States
   const [ariaAnnouncement, setAriaAnnouncement] = useState("Commercial Credit application initialized.");
@@ -293,12 +350,15 @@ export default function AuraGenDemoPage() {
 
       startGeneration({ activeField: targetField });
 
+      const serializedState = serializeCentralFormState({ focusedField: targetField });
+
       // Trigger WebSocket generate_request payload to backend LLM pipeline
       sendGenerateRequest({
         sessionId,
         activeField: targetField,
         userInput: sharedFormValues,
         formStateSnapshot: snapshot?.formStateSnapshot || {
+          ...serializedState,
           formValues: sharedFormValues,
           activeField: targetField,
           timestamp: Date.now()
@@ -313,7 +373,15 @@ export default function AuraGenDemoPage() {
         setViewMode("loading");
       }, 1200);
     },
-    [activeField, currentThreshold, sendGenerateRequest, sessionId, sharedFormValues, startGeneration]
+    [
+      activeField,
+      currentThreshold,
+      sendGenerateRequest,
+      serializeCentralFormState,
+      sessionId,
+      sharedFormValues,
+      startGeneration
+    ]
   );
 
   const {
@@ -713,10 +781,13 @@ export default function AuraGenDemoPage() {
             >
               <FinancialForm
                 activeField={activeField}
-                onActiveFieldChange={setActiveField}
+                onActiveFieldChange={(fieldName) => {
+                  setActiveField(fieldName);
+                  setCentralFocusedField(fieldName);
+                }}
                 onFormContextChange={setFormContext}
-                onFormValuesChange={setSharedFormValues}
-                initialValues={sharedFormValues}
+                onFormValuesChange={handleUnifiedWizardChange}
+                initialValues={extractedWizardInitialValues}
                 formValues={sharedFormValues}
               />
             </motion.div>
@@ -750,11 +821,11 @@ export default function AuraGenDemoPage() {
             >
               {React.createElement(activeFallbackTemplate, {
                 activeField,
-                initialValues: sharedFormValues,
-                onUpdateValues: (vals) => setSharedFormValues((prev) => ({ ...prev, ...vals })),
+                initialValues: extractedWizardInitialValues,
+                onUpdateValues: handleUnifiedWizardChange,
                 onRestoreOriginal: handleRevertToOriginalForm,
                 onSubmitWizard: (vals) => {
-                  setSharedFormValues((prev) => ({ ...prev, ...vals }));
+                  handleUnifiedWizardChange(vals);
                   handleRevertToOriginalForm();
                 }
               })}
@@ -772,11 +843,12 @@ export default function AuraGenDemoPage() {
             >
               <DynamicRenderer
                 code={latestComponent?.code || DEMO_DEFAULT_CODE}
-                initialValues={sharedFormValues}
-                onChange={(vals) => setSharedFormValues((prev) => ({ ...prev, ...vals }))}
+                initialValues={extractedWizardInitialValues}
+                formState={formState}
+                onChange={handleUnifiedWizardChange}
                 onSubmit={(data) => {
                   console.log("[AuraGen] Dynamic Form Submitted successfully:", data);
-                  setSharedFormValues((prev) => ({ ...prev, ...data }));
+                  handleUnifiedWizardChange(data);
                   alert("Application submitted successfully via AuraGen Generative Wizard!");
                   handleRevertToOriginalForm();
                 }}
@@ -793,8 +865,8 @@ export default function AuraGenDemoPage() {
                   >
                     <ConversationalWizard
                       activeField={activeField}
-                      initialValues={sharedFormValues}
-                      onUpdateValues={(vals) => setSharedFormValues((prev) => ({ ...prev, ...vals }))}
+                      initialValues={extractedWizardInitialValues}
+                      onUpdateValues={handleUnifiedWizardChange}
                       onRestoreOriginal={handleRevertToOriginalForm}
                       score={score}
                     />

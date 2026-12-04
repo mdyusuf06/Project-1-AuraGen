@@ -73,8 +73,19 @@ export default function FinancialForm({
   // Synchronize values when incoming form state updates (e.g. after reverting from wizard)
   useEffect(() => {
     const incoming = formValues || initialValues;
-    if (incoming) {
-      setValues((prev) => ({ ...prev, ...incoming }));
+    if (incoming && typeof incoming === "object") {
+      setValues((prev) => {
+        let changed = false;
+        const keys = Object.keys(incoming);
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i];
+          if (prev[k] !== incoming[k]) {
+            changed = true;
+            break;
+          }
+        }
+        return changed ? { ...prev, ...incoming } : prev;
+      });
     }
   }, [formValues, initialValues]);
   const [errors, setErrors] = useState({});
