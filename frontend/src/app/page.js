@@ -183,6 +183,7 @@ export default function AuraGenDemoPage() {
   const [viewMode, setViewMode] = useState("form");
   const [showSimplifyingOverlay, setShowSimplifyingOverlay] = useState(false);
   const [wizardKey, setWizardKey] = useState(0);
+  const [revertNonce, setRevertNonce] = useState(0);
 
   // Central Form State Architect (useFormState): deeply serializes React state before UI swap
   const {
@@ -195,6 +196,16 @@ export default function AuraGenDemoPage() {
     formId: "financial-application-commercial",
     schema: ALL_FORM_FIELDS,
     initialFocusedField: activeField
+  });
+
+  // Synchronous ref tracking the absolute latest form values across static & dynamic UIs
+  const latestFormValuesRef = useRef(sharedFormValues);
+  latestFormValuesRef.current = sharedFormValues;
+
+  // Ref bridge so handleRevertToOriginalForm can safely abort in-flight generation timers
+  const generationControlsRef = useRef({
+    cancelGeneration: () => {},
+    resetFallback: () => {}
   });
 
   // Extract pre-fill initialValues from useFormState's serialized schema
@@ -215,6 +226,12 @@ export default function AuraGenDemoPage() {
       if (!updatedValues || typeof updatedValues !== "object") return;
       const incoming =
         changedPatch && typeof changedPatch === "object" ? changedPatch : updatedValues;
+
+      // Update synchronous ref immediately so instant clicks never lose buffered edits
+      latestFormValuesRef.current = {
+        ...latestFormValuesRef.current,
+        ...incoming
+      };
 
       setSharedFormValues((prev) => {
         let hasDiff = false;
@@ -272,16 +289,43 @@ export default function AuraGenDemoPage() {
   } = useWebSocket(WS_URL);
 
   /**
-   * Revert back to original form with zero data loss.
+   * Resilient Revert Mechanism:
+   * - Captures the absolute latest synced values synchronously from latestFormValuesRef
+   * - Cancels any active generation/fallback timers to prevent race conditions
+   * - Instantly unmounts DynamicRenderer and remounts FinancialForm pre-populated
+   *   with zero data loss
    */
   const handleRevertToOriginalForm = useCallback(() => {
-    sendRevert(sessionId, sharedFormValues);
+    const latestSnapshotValues = { ...latestFormValuesRef.current };
 
-    if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
-    if (loadingTimerRef.current) clearTimeout(loadingTimerRef.current);
+    if (overlayTimerRef.current) {
+      clearTimeout(overlayTimerRef.current);
+      overlayTimerRef.current = null;
+    }
+    if (loadingTimerRef.current) {
+      clearTimeout(loadingTimerRef.current);
+      loadingTimerRef.current = null;
+    }
+
+    generationControlsRef.current.cancelGeneration();
+    generationControlsRef.current.resetFallback();
+
+    setSharedFormValues((prev) => ({
+      ...prev,
+      ...latestSnapshotValues
+    }));
+
+    setFormContext((prev) => ({
+      ...prev,
+      values: latestSnapshotValues,
+      formStateSnapshot: serializeCentralFormState({ values: latestSnapshotValues })
+    }));
+
+    sendRevert(sessionId, latestSnapshotValues);
 
     setShowSimplifyingOverlay(false);
     setActiveFallbackTemplate(null);
+    setRevertNonce((prev) => prev + 1);
     setViewMode("form");
 
     setFallbackNotification({
@@ -289,7 +333,7 @@ export default function AuraGenDemoPage() {
       title: "Original Form Restored",
       message: "Returned to the full 21-field application. All your previously entered and updated details have been preserved."
     });
-  }, [sendRevert, sessionId, sharedFormValues]);
+  }, [sendRevert, serializeCentralFormState, sessionId, setSharedFormValues]);
 
   // Generation fallback manager with 4-second timeout & validation failure recovery
   const {
@@ -327,6 +371,11 @@ export default function AuraGenDemoPage() {
       setViewMode("wizard");
     }
   });
+
+  generationControlsRef.current = {
+    cancelGeneration,
+    resetFallback
+  };
 
   const handleTelemetryTrigger = useCallback(
     (snapshot) => {
@@ -696,7 +745,7 @@ export default function AuraGenDemoPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setViewMode((prev) => (prev === "form" ? "wizard" : "form"))}
+                onClick={handleToggleViewMode}
                 className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors shadow-sm"
               >
                 {viewMode === "form" ? "Switch to Dynamic Wizard" : "View Standard 21-Field Form"}
@@ -770,7 +819,7 @@ export default function AuraGenDemoPage() {
         <AnimatePresence mode="wait">
           {viewMode === "form" ? (
             <motion.div
-              key="original-complex-form"
+              key={`original-complex-form-${revertNonce}`}
               layoutId="auragen-form-card"
               variants={revertMorphVariant}
               initial="initial"
@@ -780,6 +829,7 @@ export default function AuraGenDemoPage() {
               className="w-full"
             >
               <FinancialForm
+                key={`financial-form-instance-${revertNonce}`}
                 activeField={activeField}
                 onActiveFieldChange={(fieldName) => {
                   setActiveField(fieldName);
@@ -837,42 +887,44 @@ export default function AuraGenDemoPage() {
               variants={wizardMorphVariant}
               initial="initial"
               animate="animate"
-              exit="exit"
+              exit={{ opacity: 0, transition: { duration: 0 } }}
               layout="position"
               className="w-full"
             >
-              <DynamicRenderer
-                code={latestComponent?.code || DEMO_DEFAULT_CODE}
-                initialValues={extractedWizardInitialValues}
-                formState={formState}
-                onChange={handleUnifiedWizardChange}
-                onSubmit={(data) => {
-                  console.log("[AuraGen] Dynamic Form Submitted successfully:", data);
-                  handleUnifiedWizardChange(data);
-                  alert("Application submitted successfully via AuraGen Generative Wizard!");
-                  handleRevertToOriginalForm();
-                }}
-                onCancel={handleRevertToOriginalForm}
-                fallback={
-                  <ErrorBoundary
-                    key={wizardKey}
-                    onRestoreOriginal={handleRevertToOriginalForm}
-                    onRetry={() => {
-                      setWizardKey((prev) => prev + 1);
-                      startGeneration({ activeField });
-                      setViewMode("loading");
-                    }}
-                  >
-                    <ConversationalWizard
-                      activeField={activeField}
-                      initialValues={extractedWizardInitialValues}
-                      onUpdateValues={handleUnifiedWizardChange}
+              {viewMode === "wizard" && (
+                <DynamicRenderer
+                  code={latestComponent?.code || DEMO_DEFAULT_CODE}
+                  initialValues={extractedWizardInitialValues}
+                  formState={formState}
+                  onChange={handleUnifiedWizardChange}
+                  onSubmit={(data) => {
+                    console.log("[AuraGen] Dynamic Form Submitted successfully:", data);
+                    handleUnifiedWizardChange(data);
+                    alert("Application submitted successfully via AuraGen Generative Wizard!");
+                    handleRevertToOriginalForm();
+                  }}
+                  onCancel={handleRevertToOriginalForm}
+                  fallback={
+                    <ErrorBoundary
+                      key={wizardKey}
                       onRestoreOriginal={handleRevertToOriginalForm}
-                      score={score}
-                    />
-                  </ErrorBoundary>
-                }
-              />
+                      onRetry={() => {
+                        setWizardKey((prev) => prev + 1);
+                        startGeneration({ activeField });
+                        setViewMode("loading");
+                      }}
+                    >
+                      <ConversationalWizard
+                        activeField={activeField}
+                        initialValues={extractedWizardInitialValues}
+                        onUpdateValues={handleUnifiedWizardChange}
+                        onRestoreOriginal={handleRevertToOriginalForm}
+                        score={score}
+                      />
+                    </ErrorBoundary>
+                  }
+                />
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -891,6 +943,30 @@ export default function AuraGenDemoPage() {
         threshold={currentThreshold}
         onStopSimulation={stopSimulation}
       />
+
+      {/* Floating Resilient "Revert to Original Form" Action Button */}
+      <AnimatePresence>
+        {viewMode !== "form" && (
+          <motion.button
+            key="floating-revert-button"
+            type="button"
+            initial={{ opacity: 0, y: 20, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.94 }}
+            transition={{ type: "spring", stiffness: 380, damping: 26 }}
+            onClick={handleRevertToOriginalForm}
+            aria-label="Revert to Original Form"
+            data-testid="floating-revert-btn"
+            className="fixed bottom-6 left-6 z-50 inline-flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-slate-900/95 hover:bg-slate-800 text-white text-sm font-bold border border-emerald-400/50 shadow-[0_12px_35px_rgba(16,185,129,0.28)] backdrop-blur-xl transition-all hover:scale-[1.03] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
+          >
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] animate-pulse" />
+            <span>← Revert to Original Form</span>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[11px] font-mono">
+              {formState.completedCount}/{formState.totalCount} synced
+            </span>
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       {/* Development Telemetry Debug Cockpit (Collapsible floating panel) */}
       <TelemetryDebugPanel

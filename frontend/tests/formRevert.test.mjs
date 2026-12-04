@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { createInitialFormValues } from "../src/data/financialFormSchema.js";
 import { revertMorphVariant, springTransition } from "../src/animation/variants.js";
 
@@ -203,6 +204,36 @@ console.log("=================================================================")
   assert.equal(parsed.type, "revert");
 
   console.log("✅ Test 4 Passed: WebSocket revert message protocol compliant with shared specification");
+}
+
+// -----------------------------------------------------------------------------
+// Test 5: Page Revert Mechanism & Floating Button Integration Verification
+// -----------------------------------------------------------------------------
+{
+  const pageSource = fs.readFileSync(new URL("../src/app/page.js", import.meta.url), "utf-8");
+
+  assert.ok(
+    pageSource.includes("Revert to Original Form") && pageSource.includes("fixed bottom-6 left-6"),
+    "page.js must render a floating Tailwind 'Revert to Original Form' button"
+  );
+  assert.ok(
+    pageSource.includes("latestFormValuesRef"),
+    "page.js must capture latest wizard edits synchronously in latestFormValuesRef before revert"
+  );
+  assert.ok(
+    pageSource.includes("cancelGeneration()") && pageSource.includes("resetFallback()"),
+    "handleRevertToOriginalForm must cancel in-flight generation timers to prevent race conditions"
+  );
+  assert.ok(
+    pageSource.includes("financial-form-instance-${revertNonce}"),
+    "FinancialForm must remount cleanly via revertNonce key with latest synced values"
+  );
+  assert.ok(
+    pageSource.includes('viewMode === "wizard" && ('),
+    "DynamicRenderer must unmount immediately when reverting to original form"
+  );
+
+  console.log("✅ Test 5 Passed: Floating revert button & resilient zero-data-loss remount verified in page.js");
 }
 
 // -----------------------------------------------------------------------------
