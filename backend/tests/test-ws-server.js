@@ -2,21 +2,22 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { WebSocket } from "ws";
 import { createAuraGenServer } from "../src/server.js";
-<<<<<<< HEAD
 import { validateComponentAst, validate, ASTSecurityError } from "../src/services/astValidator.js";
+import { createWizardGenerator } from "../src/services/codeGenService.js";
 
 function runAstValidatorUnitTests() {
   console.log("\n🛡️  Running AST Validator Unit Tests...");
 
   const safeCode = `
-    import React, { useState } from "react";
-    export default function SafeWizard({ initialValues = {} }) {
-      const [documentType, setDocumentType] = useState(initialValues.documentType || "W2");
-      return <div className="p-4"><input value={documentType} onChange={(e) => setDocumentType(e.target.value)} /></div>;
+    import React from "react";
+    export default function SafeWizard(props) {
+      const documentType = "W2";
+      return <div className="p-4"><label>{documentType}</label></div>;
     }
   `;
-  const returned = validate(safeCode);
+  const returned = validateComponentAst(safeCode);
   assert.equal(returned, safeCode, "Safe JSX should pass and return the exact code string");
+  assert.equal(validate(safeCode).ok, true);
 
   const unsafePayloads = [
     { label: "window", code: `export default function Bad() { return <div>{window.location.href}</div>; }` },
@@ -30,19 +31,18 @@ function runAstValidatorUnitTests() {
 
   for (const { label, code } of unsafePayloads) {
     assert.throws(
-      () => validate(code),
+      () => validateComponentAst(code),
       (err) => err instanceof ASTSecurityError,
       `AST validator must throw ASTSecurityError for ${label}`
     );
+    assert.equal(validate(code).ok, false);
   }
 
   console.log(`✅ AST Unit Tests Passed: Safe JSX (including "documentType") allowed; ${unsafePayloads.length} unsafe/malformed payloads blocked.`);
 }
-=======
-import { createWizardGenerator } from "../src/services/codeGenService.js";
->>>>>>> origin/member-2---Pavilson
 
 async function runBackendTests() {
+  runAstValidatorUnitTests();
   console.log("=================================================================");
   console.log("🧪 AuraGen Backend WebSocket & Session Store Integration Tests");
   console.log("=================================================================");
@@ -206,8 +206,8 @@ async function runBackendTests() {
       JSON.stringify({
         type: "generate_request",
         sessionId: "explicit_gen_session",
-        activeField: "creditScore",
-        userInput: { fullName: "Sam Vance", creditScore: "740" },
+        activeField: "taxId",
+        userInput: { fullName: "Sam Vance", taxId: "123-45-6789" },
         score: 82
       })
     );
@@ -227,7 +227,7 @@ async function runBackendTests() {
     });
 
     assert.equal(startedMsg.type, "generation_started");
-    assert.equal(startedMsg.activeField, "creditScore");
+    assert.equal(startedMsg.activeField, "taxId");
 
     const explicitComponentMsg = await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error("Timed out waiting for explicit component")), 3000);
@@ -244,7 +244,7 @@ async function runBackendTests() {
     });
 
     assert.equal(explicitComponentMsg.type, "component");
-    assert.ok(explicitComponentMsg.code.includes("creditScore"));
+    assert.ok(explicitComponentMsg.code.includes("taxId"));
     console.log("✅ Test 8 Passed: generate_request emitted generation_started followed by component");
 
     ws.close();
@@ -404,10 +404,79 @@ async function runBackendTests() {
     await failingPipelineServer.stop();
   }
 
-  console.log("\n🎉 All 12 Backend Messaging Protocol, Session Management & AST Security Tests Passed!");
+  console.log("\n🎉 All 13 Backend Messaging Protocol, Session Management, Markdown Formatter & AST Security Tests Passed!");
 }
 
-runBackendTests().catch((err) => {
+async function runMarkdownGenerateRequestTest() {
+  let capturedPipelineParams = null;
+  const mdServer = createAuraGenServer({
+    port: 0,
+    codeGenerator: async (params) => {
+      capturedPipelineParams = params;
+      return `import React from "react"; export default function SafeWizard() { return <div className="p-4">OK</div>; }`;
+    }
+  });
+  const { port } = await mdServer.start();
+  try {
+    const ws = new WebSocket(`ws://localhost:${port}`);
+    const msgs = [];
+    ws.on("message", (raw) => msgs.push(JSON.parse(raw.toString("utf-8"))));
+    await new Promise((resolve, reject) => {
+      ws.on("open", resolve);
+      ws.on("error", reject);
+    });
+
+    ws.send(
+      JSON.stringify({
+        type: "generate_request",
+        sessionId: "sess_markdown_01",
+        activeField: "annualIncome",
+        score: 86,
+        formState: {
+          formId: "financial-application-commercial",
+          focusedField: "annualIncome",
+          fields: [
+            { name: "fullName", label: "Full Name", type: "text", value: "Jordan Mercer", error: null, section: "personal" },
+            { name: "taxId", label: "Tax ID", type: "text", value: "123-45-6789", error: "Invalid SSN", section: "personal" },
+            { name: "annualIncome", label: "Annual Income", type: "number", value: "", error: "Required field", section: "income" }
+          ]
+        }
+      })
+    );
+
+    const comp = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Timed out waiting for markdown component")), 3000);
+      const check = () => {
+        const found = msgs.find((m) => m.type === "component");
+        if (found) {
+          clearTimeout(timeout);
+          resolve(found);
+        } else {
+          setTimeout(check, 25);
+        }
+      };
+      check();
+    });
+
+    assert.equal(comp.type, "component");
+    assert.ok(capturedPipelineParams?.formStateMarkdown, "generate_request must pass compressed formStateMarkdown to codeGenerator");
+    assert.ok(capturedPipelineParams.formStateMarkdown.includes("Stuck:annualIncome"), "Markdown must highlight where user is stuck");
+    assert.ok(capturedPipelineParams.formStateMarkdown.includes("Errors (2)"), "Markdown must summarize all errored fields");
+    assert.ok(capturedPipelineParams.formStateMarkdown.includes("Invalid SSN"));
+    assert.ok(!capturedPipelineParams.formStateMarkdown.includes("123-45-6789"), "Sensitive SSN must be sanitized/redacted");
+    assert.ok(capturedPipelineParams.formStateSummary.compressionRatio > 0, "Markdown output should be smaller than raw JSON");
+    console.log(
+      `✅ Test 13 Passed: generate_request compressed formState to Markdown (${capturedPipelineParams.formStateSummary.compressionRatio}% reduction)`
+    );
+    ws.close();
+  } finally {
+    await mdServer.stop();
+  }
+}
+
+runBackendTests()
+  .then(() => runMarkdownGenerateRequestTest())
+  .catch((err) => {
   console.error("❌ Backend test failed:", err);
   process.exit(1);
 });

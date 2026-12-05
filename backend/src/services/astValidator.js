@@ -1,4 +1,4 @@
-﻿import { parse } from "@babel/parser";
+import { parse } from "@babel/parser";
 import babelTraverse from "@babel/traverse";
 import { checkImport, checkElement } from "./jsxDesignValidator.js";
 
@@ -272,9 +272,3 @@ export function validateComponentAst(code) {
   if (!result.ok) throw new ASTSecurityError(result.errors[0].message, { errors: result.errors });
   return code;
 }
-<<<<<<< HEAD
-
-export { validateComponentAst as validate };
-
-=======
->>>>>>> origin/member-2---Pavilson
