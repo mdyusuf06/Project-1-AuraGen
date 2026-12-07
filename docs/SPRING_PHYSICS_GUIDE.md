@@ -1,23 +1,26 @@
 # Framer Motion Spring Physics Calibration Guide
 
 **Author:** Raksha R. (Senior Frontend Lead)  
-**File:** `frontend/src/animation/variants.js`
+**File:** [`frontend/src/animation/variants.js`](../frontend/src/animation/variants.js)
 
 ---
 
-## 1. Physics Tuning Matrix
+## 1. Calibrated `springTransition` Matrix
 
-AuraGen calibrates Framer Motion spring dynamics to create a futuristic, high-performance SaaS feel:
+AuraGen calibrates `springTransition` parameters for responsive, non-jarring SaaS UI transitions without visual overshoot:
 
-| Parameter | Calibrated Value | Rationale |
+| Parameter | Verified Value | Rationale |
 | :--- | :--- | :--- |
-| **`stiffness`** | `280` | High responsiveness ensuring snappiness without harsh stops. |
-| **`damping`** | `24` | Natural kinetic dissipation preventing ringing or bounce overshoot. |
-| **`mass`** | `0.8` | Light virtual weight creating an agile, intelligent UI sensation. |
-| **`restDelta`** | `0.001` | High precision threshold ensuring imperceptible settle transitions. |
+| **`type`** | `"spring"` | Physics-driven motion rather than fixed linear curves. |
+| **`stiffness`** | `320` | Responsive snap ensuring prompt entrance for the simplified assistant. |
+| **`damping`** | `26` | Controlled kinetic dissipation preventing oscillatory bounce. |
+| **`mass`** | `0.85` | Lightweight virtual inertia matching card-level UI containers. |
 
-## 2. Transformation Variants
-- **`formMorphVariant`:** Scale down (1.0 -> 0.94) and fade out over 350ms (within 300-400ms spec).
-- **`wizardSpringVariant`:** Spring entrance translating y: 24px -> 0px.
-- **`overlayVariant`:** 1.2s glassmorphic announcement scaling 0.95 -> 1.0 with backdrop blur.
-- **`stepSlideVariant`:** Direction-aware horizontal translation (+36px forward, -36px back).
+## 2. Exported Transformation & Navigation Variants
+
+- **`scaleDown` / `originalFormMorphVariant`:** Exits the 21-field form with `opacity: 0`, `scale: 0.94`, and `duration: 0.35` (`350ms`, calibrated inside the `300–400ms` range) using `[0.32, 0, 0.67, 0]` easing.
+- **`wizardMorphVariant`:** Slides and scales the Conversational Wizard into place (`scale: 0.96 -> 1`, `y: 24 -> 0`) using `springTransition`.
+- **`revertMorphVariant`:** Smoothly restores the original form (`scale: 0.97 -> 1`, `y: -14 -> 0`) with zero page reload.
+- **`simplifyingOverlayVariant` (`overlayVariant`):** Glassmorphic overlay scaling `0.92 -> 1.0` (`0.28s` ease-out enter, `0.22s` scale `1.04` exit).
+- **`stepSlideVariant`:** Direction-aware functional variant translating `x: +36px -> 0` (forward) or `x: -36px -> 0` (backward), honoring `custom.reduceMotion`.
+- **`reviewCardVariant` / `staggerContainer` / `staggerItem`:** Orchestrated `0.06s` staggered entrance for form cards and final review summaries.

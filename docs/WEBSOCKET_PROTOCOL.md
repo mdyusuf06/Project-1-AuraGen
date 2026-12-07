@@ -1,14 +1,14 @@
 # AuraGen WebSocket Protocol Message Reference
 
 **Author:** Raksha R. (Senior Frontend Lead)  
-**Contract:** Shared Client-Server Protocol (`shared/protocol.md`)
+**Files:** [`frontend/src/services/wsService.js`](../frontend/src/services/wsService.js), [`frontend/src/hooks/useWebSocket.js`](../frontend/src/hooks/useWebSocket.js), [`backend/src/server.js`](../backend/src/server.js)
 
 ---
 
 ## 1. Client-to-Server Messages
 
 ### `telemetry`
-Streams real-time metrics and Cognitive Load Score every 1,000ms:
+Streams calibrated telemetry metrics and Cognitive Load Score on a 1,000ms cadence:
 ```json
 {
   "type": "telemetry",
@@ -16,9 +16,11 @@ Streams real-time metrics and Cognitive Load Score every 1,000ms:
   "timestamp": 1700000000000,
   "metrics": {
     "mouseVelocity": 420,
+    "velocityVariance": 185000,
     "hesitationMs": 4500,
     "rageClicks": 2,
-    "clickErrorRate": 0.25
+    "clickErrorRate": 0.25,
+    "directionChanges": 7
   },
   "cognitiveLoadScore": 74,
   "activeField": "annualIncome"
@@ -26,7 +28,7 @@ Streams real-time metrics and Cognitive Load Score every 1,000ms:
 ```
 
 ### `generate_request`
-Explicitly invokes AI component generation:
+Invokes AI component generation for a given session and focused form field:
 ```json
 {
   "type": "generate_request",
@@ -37,17 +39,22 @@ Explicitly invokes AI component generation:
 ```
 
 ### `revert`
-Notifies server that the user returned to the full form:
+Notifies the backend when the user reverts to the full 21-field form, carrying preserved `formValues`:
 ```json
 {
   "type": "revert",
   "sessionId": "sess_01",
-  "timestamp": 1700000000000
+  "timestamp": 1700000000000,
+  "formValues": {
+    "annualIncome": "185000",
+    "employmentStatus": "Employed"
+  }
 }
 ```
 
 ## 2. Server-to-Client Messages
-- `component`: Full React wizard code string `{ type: "component", code }`.
+
+- `component`: Full generated React wizard payload `{ type: "component", code }` (cancels `GenerationFallbackManager` 4s timer).
 - `component_chunk`: Progressive token stream `{ type: "component_chunk", chunk, index }`.
-- `validation_failed`: AST security rejection `{ type: "validation_failed", errors }`.
-- `fallback`: Directive to activate template `{ type: "fallback", reason, templateId }`.
+- `validation_failed`: AST security validator rejection `{ type: "validation_failed", errors, templateId }` (triggers safe fallback template).
+- `fallback`: Server directive to activate a prebuilt template `{ type: "fallback", reason, templateId }`.

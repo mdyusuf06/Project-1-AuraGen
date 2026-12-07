@@ -146,23 +146,22 @@ This ensures that an abrupt spike in user confusion immediately drives the score
 The simulation suite in `frontend/src/utils/telemetrySimulator.js` allows developers and evaluators to test both calm and confused behavioral profiles deterministically without manual mouse manipulation.
 
 ### 7.1 Confused User Simulation (`simulateConfusion`)
-Executes a multi-stage friction progression:
-- **0–2s:** Rapid erratic cursor deflections with high velocity variance ($500 - 1100\text{ px/s}$).
-- **2–5s:** Simulated hesitation pause ($> 4,000\text{ ms}$).
-- **5–8s:** Bursts of rage clicks and off-target error clicks.
-- **8s+:** Peak friction driving Cognitive Load Score to $\ge 75$ and crossing the trigger threshold.
+Executes a multi-stage friction progression (default duration `15,000 ms`, `100 ms` tick cadence):
+- **`0–3s` (`erratic_motion`):** Rapid erratic cursor deflections combining sinusoidal oscillations and high-speed bursts (`270–675 px/tick`) with random misclicks.
+- **`3–7s` (`hesitation`):** Simulated hesitation dwell pause on the active input with subtle micro-jitter (`<= 6 px`).
+- **`7.5–11s` (`rage_clicks`):** Rapid cluster rage clicks spaced every `>= 140 ms` inside a concentrated click area.
+- **`11s+` (`erratic_motion`):** Continued erratic trajectories and misclicks driving the Cognitive Load Score above `75` pts.
 
 ### 7.2 Calm User Simulation (`simulateCalmUser`)
-Dispatches smooth, controlled cursor movements:
-- Velocity maintained at a gentle $120 - 240\text{ px/s}$.
-- Pauses kept under $800\text{ ms}$.
-- Valid interactive form clicks with zero rage clicks.
-- Cognitive Load Score remains stable between $5 - 20$ (well below threshold).
+Dispatches smooth, controlled elliptical cursor movements around `(500, 350)` (`smooth_flow` phase, default `15,000 ms`):
+- Steady low-variance velocity (~`120–240 px/s`).
+- Deliberate single clicks spaced every `4,000 ms` with zero rage clicks and zero misclicks.
+- Cognitive Load Score remains stable well below the trigger threshold (`< 25` pts).
 
 ### 7.3 CSV Telemetry Time-Series Export
-The simulator includes a `generateTelemetryReportCSV()` generator exporting the full 60-second rolling buffer with columns:
-`timestamp, timeSeconds, score, rawScore, threshold, isTriggered, activeField, velocityVariance, hesitationMs, rageClicks, clickErrorRate, directionChanges, mode`.
-Users can download the audit file via `downloadCSVReport()` directly from the Telemetry HUD.
+The simulator includes `generateTelemetryReportCSV()` exporting telemetry history rows with exact PascalCase columns:
+`Timestamp, TimeSeconds, CognitiveLoadScore, RawScore, Threshold, ThresholdReached, VelocityVariance, HesitationMs, RageClicks, ClickErrorRate, DirectionChanges, SimulationMode`.
+Users can download the report (`auragen-telemetry-report.csv` default filename) via `downloadCSVReport()` from the Telemetry HUD.
 
 ---
 
@@ -205,4 +204,8 @@ During ongoing calibration of the `useTelemetry` engine, empirical observations 
 ### 10.3 Form State Preservation & Focus Continuity
 - Full bidirectional synchronization between the 21-field comprehensive form and the 3-step conversational wizard maintains 100% data fidelity without page reload.
 - Active focus management programmatically directs screen-reader focus to the newly mounted assistant container, maintaining WCAG 2.1 AA keyboard accessibility.
+
+### 10.4 Numerical Safety & Velocity Variance Scaling Guards
+- In `normalizeTelemetryMetrics`, values exceeding `2,500` on `velocityVariance` automatically take `Math.sqrt(velocityVariance)` before dividing by `600 px/s` so both raw pixel-squared variance and pre-computed standard deviation normalize smoothly within `[0, 100]`.
+- `applyExponentialSmoothing` explicitly guards against `NaN`, `Infinity`, and non-numeric inputs, clamping both `prevScore` and `rawScore` to `[0, 100]` to keep HUD rings and analytics charts stable.
 

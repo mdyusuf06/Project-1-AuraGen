@@ -1,16 +1,19 @@
-# TelemetryAnalyticsChart Time-Series Visualization
+# `TelemetryAnalyticsChart` Time-Series Visualization
 
 **Author:** Raksha R. (Senior Frontend Lead)  
-**File:** `frontend/src/components/TelemetryAnalyticsChart.jsx`
+**File:** [`frontend/src/components/TelemetryAnalyticsChart.jsx`](../frontend/src/components/TelemetryAnalyticsChart.jsx)
 
 ---
 
 ## 1. Overview
-The `TelemetryAnalyticsChart` displays the rolling 60-second time series of the user's Cognitive Load Score, showing immediate score spikes during friction and steady stability during calm use.
 
-## 2. Chart Invariants
-- **Rolling Window:** Visualizes up to 60 historical data points (1 data point per second).
-- **Threshold Reference Line:** Distinct horizontal reference at score = 70 with glowing accent.
-- **Trend Curve:** Smooth SVG polyline mapping historical score progression.
-- **Real-Time Data Points:** Interactive tooltips displaying exact timestamp, raw score, and active field.
-- **Audit Export:** Direct button triggering `downloadCSVReport()` to export the time-series.
+`TelemetryAnalyticsChart` plots the rolling 60-second time series of Cognitive Load Scores alongside summary cards and normalized channel metrics.
+
+## 2. SVG Geometry & Chart Invariants
+
+- **Canvas Geometry:** Responsive SVG (`width = 480`, `height = 130`, `padding = 12`) mapping `score` `[0, 100]` over the active `telemetryHistory` slice.
+- **Threshold Reference Line:** Horizontal marker positioned dynamically at `thresholdY` (default: `70` pts).
+- **Trend Curve & Area Fill:** Smooth polyline path paired with gradient SVG `<path>` fill underneath.
+- **Trigger & Session Mode Markers:** Highlights points where `isTriggered`, `isThresholdReached`, or `score >= threshold` occurs, visually distinguishing `confused` vs `calm` frames.
+- **Real-Time Statistical Summary Bar:** Displays `Average` (`avgScore` pts), `Peak` (`peakScore` pts), `Triggers` (`triggerCount`), and `totalSamples`.
+- **Audit Export:** Header **`Export CSV`** action invokes `onExportCSV` (`downloadCSVReport`) to download the rolling buffer.

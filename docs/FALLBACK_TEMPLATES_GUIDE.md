@@ -1,19 +1,28 @@
 # 4-Second Timeout & Prebuilt Fallback Templates Architecture
 
 **Author:** Raksha R. (Senior Frontend Lead)  
-**Files:** `frontend/src/fallback/generationFallbackManager.js` & `frontend/src/fallback/prebuiltTemplates.js`
+**Files:** [`frontend/src/fallback/generationFallbackManager.js`](../frontend/src/fallback/generationFallbackManager.js) & [`frontend/src/fallback/prebuiltTemplates.js`](../frontend/src/fallback/prebuiltTemplates.js)
 
 ---
 
 ## 1. The 4-Second Countdown Rule
-When cognitive load crosses the threshold (70 pts), `GenerationFallbackManager` initiates an atomic 4,000ms countdown timer.
-- If remote LLM code generation or WebSocket delivery exceeds 4 seconds, the wait is cancelled.
-- The manager automatically routes to one of Pavilson's pre-compiled fallback templates.
-- If templates are disabled or unavailable, it restores the original form cleanly.
+
+When cognitive friction crosses the trigger threshold (`70` pts), `GenerationFallbackManager` enforces `DEFAULT_GENERATION_TIMEOUT_MS` (`4000ms`):
+- `startGeneration({ activeField, templateId })` clears any prior timers and starts an atomic `4,000ms` countdown.
+- If a valid `{ type: "component", code }` payload arrives within 4 seconds, the countdown is cancelled immediately and `onSuccess` fires.
+- If generation times out (`reason: "timeout"`), fails AST validation (`reason: "validation_failed"`), errors, or loses the WebSocket connection, `_triggerFallback` resolves an atomic single-execution fallback.
+- Duplicate fallback triggers during the same episode are blocked by `hasTriggeredFallback`.
 
 ## 2. Prebuilt Template Routing Matrix
-| Template ID | Target Fields | Wizard Layout |
-| :--- | :--- | :--- |
-| **`income-stepper`** | `annualIncome`, `monthlyNetIncome`, `employmentStatus` | 2-step focused income verification stepper. |
-| **`loan-details`** | `monthlyHousingPayment`, `totalCreditCardDebt` | 2-step focused debt-to-income assistant. |
-| **`quick-review`** | All general form fields | Universal 2-step verification assistant. |
+
+`getFallbackTemplate(templateId, activeField)` resolves a verified prebuilt React component from `FALLBACK_TEMPLATES`:
+
+| Template ID | Component Export | Mapped `activeField` Defaults | Wizard Layout |
+| :--- | :--- | :--- | :--- |
+| **`income-stepper`** | `PrebuiltIncomeWizard` | `annualIncome`, `monthlyNetIncome` | 2-step earnings & employment verification assistant (`incomeVerificationType`, `employmentStatus`, `employerName`). |
+| **`loan-details`** | `PrebuiltLoanWizard` | `loanAmount`, `loanPurpose` | Loan amount, term (`loanTermMonths`), and purpose assistant. |
+| **`quick-review`** | `PrebuiltQuickReviewWizard` | Explicit `templateId: "quick-review"` | Universal review and confirmation assistant preserving entered form values. |
+
+### Dynamic Registration & Graceful Revert
+- External modules (such as Pavilson's validator/template bundle) can register additional templates via `registerFallbackTemplate(templateId, component)`.
+- Passing `"none"`, `"unavailable"`, or an unmapped `(templateId, activeField)` combination causes `getFallbackTemplate` to return `null`, prompting `GenerationFallbackManager` to invoke `onRestoreOriginal` and cleanly restore the 21-field form.

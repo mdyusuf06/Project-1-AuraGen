@@ -1,13 +1,14 @@
 # WCAG 2.1 AA Accessibility Audit & Compliance Checklist
 
 **Author:** Raksha R. (Senior Frontend Lead)  
-**Scope:** AuraGen Client Frontend
+**Scope:** AuraGen Client Frontend (`frontend/src/`)
 
 ---
 
 ## 1. Compliance Verification Checklist
-- [x] **Criterion 1.4.3 (Contrast Minimum):** All text elements maintain >= 4.5:1 contrast against `#080B16` and `#11172A`.
-- [x] **Criterion 2.1.1 (Keyboard Navigation):** All controls are reachable via `Tab`, selectable via `Enter`, and dismissible via `Escape`.
-- [x] **Criterion 2.4.7 (Focus Visible):** Clear high-contrast focus rings (`focus-visible:ring-2 focus-visible:ring-indigo-500`).
-- [x] **Criterion 4.1.3 (Status Messages):** ARIA live polite region announces all form state swaps to screen readers.
-- [x] **Criterion 2.3.3 (Animation from Interactions):** Motion effects strictly suppress spatial offsets under `prefers-reduced-motion`.
+
+- [x] **Criterion 1.4.3 (Contrast Minimum):** Primary typography (`#F4F3FF`, Tailwind `text-slate-100`) maintains high readability against `#080B16` and `#11172A` surfaces.
+- [x] **Criterion 2.1.1 (Keyboard Navigation):** Form controls are reachable via `Tab` / `Shift+Tab`, wizard steps submit cleanly on `Enter`, and `Escape` dismisses `TelemetryDebugPanel` or triggers revert inside `ConversationalWizard`.
+- [x] **Criterion 2.4.7 (Focus Visible):** Interactive buttons and inputs include high-contrast focus rings (`focus-visible:ring-2 focus-visible:ring-indigo-500`).
+- [x] **Criterion 4.1.3 (Status Messages):** `page.js` maintains an `ariaAnnouncement` live status region announcing initialization, simplification, and full-form restoration transitions to screen readers.
+- [x] **Criterion 2.3.3 (Animation from Interactions):** Both `getAccessibleVariant` and `stepSlideVariant` eliminate spatial translations (`x`, `y`, `scale`) when OS `prefers-reduced-motion` is enabled.

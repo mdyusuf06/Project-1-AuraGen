@@ -1,17 +1,20 @@
-# TelemetryDebugPanel Developer Cockpit Guide
+# `TelemetryDebugPanel` Developer Cockpit Guide
 
 **Author:** Raksha R. (Senior Frontend Lead)  
-**File:** `frontend/src/components/TelemetryDebugPanel.jsx`
+**Files:** [`frontend/src/components/TelemetryDebugPanel.js`](../frontend/src/components/TelemetryDebugPanel.js) & [`TelemetryDebugPanel.jsx`](../frontend/src/components/TelemetryDebugPanel.jsx)
 
 ---
 
-## 1. Overview
-The `TelemetryDebugPanel` provides a non-intrusive floating cockpit in the bottom-right corner of the viewport (toggleable via `Ctrl+Shift+D`).
+## 1. Overview & Toggle Controls
 
-## 2. Displayed Diagnostic Telemetry
-- **Cognitive Load Score:** Current real-time smoothed score (0–100).
-- **Threshold Level:** Configured breach trigger point (default: 70).
-- **Interface Mode:** Current active visual mode (`standard`, `simplifying`, `wizard`, `fallback`).
-- **Generation Latency:** Milliseconds elapsed between request dispatch and component arrival.
-- **WebSocket Health:** Connection status and reconnect attempt counters.
-- **AST Cache Status:** Hit or miss indicators for client-side pre-compiled templates.
+`TelemetryDebugPanel` renders a non-intrusive floating pill (`Debug HUD`) fixed in the bottom-right corner (`fixed bottom-4 right-4 z-50 print:hidden`) showing live `Score` and `Mode`.
+- **Open Panel:** Click the floating `Debug HUD` pill button.
+- **Close Panel:** Click the header close button or press **`Escape`** while expanded.
+
+## 2. Props & Displayed Diagnostic Telemetry
+
+- **Cognitive Load Score & Raw Score:** Displays real-time smoothed `score` (`0–100`), `rawScore`, and `threshold` (default: `70`).
+- **Active UI Mode (`uiMode`):** `"form" | "loading" | "wizard" | "fallback-template"`.
+- **Generation Latency (`generationTiming`):** Exposes `durationMs` between threshold trigger and component mount.
+- **AST Cache & Fallback Health:** Displays `cachedStatus`, `fallbackStatus`, `activeField`, and `isGenerating` flag.
+- **Diagnostic Simulation Triggers:** Supports `onResetTelemetry`, `onSimulateTimeout`, and `onSimulateValidationFailure` callbacks for deterministic resilience testing.

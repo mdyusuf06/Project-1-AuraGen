@@ -25,17 +25,18 @@ Enterprise forms are notoriously rigid. When a user experiences cognitive overlo
 | :--- | :--- | :--- |
 | **System Architecture** | Full-stack dataflow & WebSocket interactions | [Jump to Architecture](#️-system-architecture) |
 | **Quick Start** | Installation, environment setup & dual launcher | [Jump to Quick Start](#-quick-start--run-guide) |
+| **Knowledge Base** | Master index of all 25 technical guides | [docs/README.md](docs/README.md) |
 | **Telemetry Engine** | 5-channel psychomotor math & scoring | [docs/TELEMETRY_SPECIFICATION.md](docs/TELEMETRY_SPECIFICATION.md) |
 | **Fast Processing** | 180-second time budget & bottleneck analysis | [docs/FAST_PROCESSING_BUDGET.md](docs/FAST_PROCESSING_BUDGET.md) |
 | **Frontend Deep Dive**| Weeks 2–4 modules (telemetry, animation, fallback) | [docs/FRONTEND_MODULES.md](docs/FRONTEND_MODULES.md) |
-| **Troubleshooting** | Port clearing, WebSocket reconnection, Webpack reset | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
+| **Troubleshooting** | Port clearing, WebSocket reconnection, Next.js cache reset | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
 | **Team Workflow** | Git branch conventions, PR checklist & testing | [docs/DEVELOPER_WORKFLOW.md](docs/DEVELOPER_WORKFLOW.md) |
 
-### ⌨️ Universal Keyboard Shortcuts
-| Shortcut | Action | Scope |
+### ⌨️ UI & Keyboard Controls
+| Control / Key | Action | Scope |
 | :--- | :--- | :--- |
-| **`Ctrl + Shift + D`** | Toggle Developer Telemetry Debug HUD | Global |
-| **`Escape`** | Close Debug HUD or trigger Form Revert | Active Modal / Assistant |
+| **`Debug HUD` Pill** | Expand Developer Telemetry Debug Panel (bottom-right) | Global |
+| **`Escape`** | Collapse Debug HUD or trigger Form Revert | Debug Panel / Wizard |
 | **`Enter`** | Advance to Next Step in Conversational Wizard | Inside Wizard Form |
 | **`Tab` / `Shift + Tab`** | Accessible sequential field navigation with visible focus rings | All Forms & Controls |
 
@@ -91,12 +92,13 @@ Project-1-AuraGen/
 ├── .gitignore                                 # Git ignore directives
 ├── package.json                               # Monorepo runner scripts
 ├── README.md                                  # Primary project reference manual
-├── docs/                                      # Specialized technical documentation
+├── docs/                                      # Specialized technical documentation (25 files)
+│   ├── README.md                              # Master documentation index & knowledge base
 │   ├── DEVELOPER_WORKFLOW.md                  # Team Git conventions, branches & PR checklist
 │   ├── FAST_PROCESSING_BUDGET.md              # 180-second fast-processing budget & latency guide
 │   ├── FRONTEND_MODULES.md                    # Deep dive into Weeks 2-4 frontend modules
 │   ├── TELEMETRY_SPECIFICATION.md             # Cognitive Load Score math & sensor architecture
-│   └── TROUBLESHOOTING.md                     # Port conflicts, Webpack cache & connection guide
+│   └── TROUBLESHOOTING.md                     # Port conflicts, Next.js cache & connection guide
 ├── scripts/
 │   └── dev.mjs                                # Zero-dependency dual-process dev launcher
 ├── backend/                                   # WebSocket Server & Telemetry Engine
@@ -113,7 +115,7 @@ Project-1-AuraGen/
 │   │       └── telemetryValidator.js          # Strict telemetry JSON validator
 │   └── tests/
 │       └── test-ws-server.js                  # Automated WebSocket test suite (5 tests)
-└── frontend/                                  # Next.js 15.5 SaaS Application
+└── frontend/                                  # Next.js 15.2+ SaaS Application
     ├── .env.local.example                     # Frontend environment template
     ├── next.config.mjs                        # Next.js configuration
     ├── package.json                           # Next.js, React 19, Framer Motion, Tailwind
@@ -127,11 +129,12 @@ Project-1-AuraGen/
     │   │   ├── layout.js                      # Root app layout
     │   │   └── page.js                        # Main SaaS page shell & mode coordinator
     │   ├── components/
+    │   │   ├── CognitiveScoreGauge.jsx        # Circular SVG telemetry score dial
     │   │   ├── ConversationalWizard.jsx       # 3-step simplified AI assistant
     │   │   ├── FinancialForm.jsx              # 21-field 5-section complex disclosure form
     │   │   ├── SimplifyingOverlay.jsx         # 1.2s glassmorphic transformation announcement
     │   │   ├── TelemetryAnalyticsChart.jsx    # Real-time score trend line chart
-    │   │   ├── TelemetryDebugPanel.jsx        # Developer diagnostic cockpit
+    │   │   ├── TelemetryDebugPanel.js         # Developer diagnostic cockpit (& .jsx wrapper)
     │   │   └── TelemetryHUD.jsx               # Top navigation, live score ring & simulator
     │   ├── data/
     │   │   └── financialFormSchema.js         # 21-field definitions & validation rules
@@ -139,6 +142,7 @@ Project-1-AuraGen/
     │   │   ├── ErrorBoundary.js               # Privacy-safe React error boundary
     │   │   ├── generationFallbackManager.js   # 4-second timeout & template router
     │   │   ├── prebuiltTemplates.js           # Pavilson's 3 prebuilt wizard templates
+    │   │   ├── useGenerationFallback.js       # React hook binding fallback manager lifecycle
     │   │   └── WizardLoadingSkeleton.js       # Shimmer loading skeleton
     │   ├── hooks/
     │   │   ├── useTelemetry.js                # Calibrated psychomotor friction sensor hook
@@ -147,7 +151,7 @@ Project-1-AuraGen/
     │   │   └── wsService.js                   # WebSocket transport with exponential backoff
     │   └── utils/
     │       └── telemetrySimulator.js          # Confused/Calm simulation & CSV exporter
-    └── tests/                                 # Frontend test suites (44 tests across 7 files)
+    └── tests/                                 # Frontend test suites (45 tests across 7 files)
         ├── accessibilityAndDebug.test.mjs
         ├── animation.test.mjs
         ├── fallback.test.mjs
@@ -224,7 +228,7 @@ This concurrently boots:
 
 ## 🧠 Behavioral Telemetry & Scoring Details
 
-AuraGen samples mouse and keyboard dynamics over a **10-second rolling window** with memory-bounded buffers
+AuraGen samples mouse and keyboard dynamics over a **10-second rolling window** with memory-bounded FIFO buffers.
 
 $$\text{Cognitive Load Score} = \sum_{i=1}^5 w_i \cdot \text{NormalizedMetric}_i \in [0, 100]$$
 
@@ -282,16 +286,16 @@ AuraGen enforces a fast-processing mandate: the complete end-to-end user assista
 7. Click **`← Back to Original Form`**:
    - Re-mounts the original form without a page reload.
    - All updated values are 100% preserved.
-8. Open the **Telemetry Debug HUD** (bottom-right button or `Ctrl+Shift+D`) to inspect raw telemetry, cooldown status, and WebSocket logs.
+8. Open the **Telemetry Debug HUD** (bottom-right **`Debug HUD`** floating pill; press `Escape` to collapse) to inspect raw telemetry, `uiMode`, generation timing, and fallback controls.
 
 ---
 
 ## 🧪 Comprehensive Automated Test Matrix
 
-AuraGen maintains **49 passing tests** across frontend and backend:
+AuraGen maintains **50 passing tests** across frontend and backend (`45` frontend + `5` backend):
 
 ```bash
-# Run all frontend test suites (44 tests)
+# Run all frontend test suites (45 tests)
 npm --prefix frontend test
 
 # Run backend WebSocket integration suite (5 tests)
@@ -328,4 +332,4 @@ npm --prefix frontend run build
 ## 📄 License & Attribution
 
 Developed under the **Infotact Solutions Advanced Generative AI Engineering Program**.  
-Built with Next.js 15.5, React 19, Framer Motion, Tailwind CSS, and Node.js.
+Built with Next.js 15, React 19, Framer Motion, Tailwind CSS, and Node.js.

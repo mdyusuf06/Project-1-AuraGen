@@ -66,7 +66,7 @@ The Telemetry HUD header displays `WS Disconnected` (amber pulse) or `WS Reconne
 
 ---
 
-## 4. Next.js 15.5 Webpack Cache & Stale Build Issues
+## 4. Next.js 15 Webpack Cache & Stale Build Issues
 
 ### Symptom
 Changes made to files do not reflect in the browser, or the browser shows a stale runtime error after modifying dynamic import variants.
@@ -151,7 +151,7 @@ Running `npm test` prints:
 ```
 
 ### Explanation
-This is an informational warning emitted by Node.js when ES module syntax (`import`/`export`) is used inside files ending in `.js` within a package whose `package.json` omits `"type": "module"`. Node.js automatically detects the ES syntax, reparses the module, and executes all tests with 100% fidelity. All 49 test cases pass cleanly.
+This is an informational warning emitted by Node.js when ES module syntax (`import`/`export`) is used inside files ending in `.js` within a package whose `package.json` omits `"type": "module"`. Node.js automatically detects the ES syntax, reparses the module, and executes all tests with 100% fidelity. All 50 test cases (`45` frontend + `5` backend) pass cleanly.
 
 ---
 
@@ -161,8 +161,8 @@ This is an informational warning emitted by Node.js when ES module syntax (`impo
 The UI transformation feels sluggish, or an end-to-end assistance journey exceeds the 180-second ceiling.
 
 ### Diagnostic Steps
-1. **Check Generation Duration:** Open the Developer Telemetry Debug HUD (`Ctrl+Shift+D` or bottom-right button) and check `generationDurationMs`.
-   - If `generationDurationMs > 4,000ms`, confirm whether `GenerationFallbackManager` engaged Pavilson's prebuilt fallback template.
+1. **Check Generation Duration:** Click the bottom-right **`Debug HUD`** pill to expand `TelemetryDebugPanel` (press `Escape` to collapse) and check `durationMs` under generation timing.
+   - If `durationMs > 4,000ms`, confirm whether `GenerationFallbackManager` engaged Pavilson's prebuilt fallback template.
 2. **Inspect Backend WebSocket Logs:** Look for timestamps:
    - `[Telemetry] ... score=.../70` (Time score crossed threshold)
    - `[CodeGen] Calling generateComponent()...` (Time code generation started)

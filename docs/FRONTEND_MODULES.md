@@ -106,18 +106,18 @@ To support the 180-second fast-processing ceiling without stalling the main UI t
 
 ### 3.2 Dynamic Form-to-Wizard Morphing Flow
 When cognitive friction crosses the threshold, the transformation executes sequentially without page reload:
-1. **Glassmorphic Announcement (1.2s):** `<SimplifyingOverlay>` scales up (`scale: 0.95 \to 1.0`) with backdrop blur (`backdrop-blur-md`) announcing *"AuraGen detected interaction difficulty. Simplifying your experience..."*.
-2. **Form Exit Transition:** The 21-field form card gracefully exits using `formMorphVariant`:
+1. **Glassmorphic Announcement (1.2s):** `<SimplifyingOverlay>` scales up (`scale: 0.92 \to 1.0`) with backdrop blur (`backdrop-blur-md`) announcing *"AuraGen detected interaction difficulty. Simplifying your experience..."*.
+2. **Form Exit Transition:** The 21-field form card gracefully exits using `originalFormMorphVariant` / `scaleDown`:
    - `opacity: 1 \to 0`
    - `scale: 1.0 \to 0.94`
    - `duration: 0.35s` (calibrated within the 300–400ms specification)
-   - `ease: "easeInOut"`
-3. **Wizard Spring Entrance:** The simplified wizard card mounts using `wizardSpringVariant`:
+   - `ease: [0.32, 0, 0.67, 0]`
+3. **Wizard Spring Entrance:** The simplified wizard card mounts using `wizardMorphVariant` with `springTransition`:
    - `type: "spring"`
-   - `stiffness: 280`
-   - `damping: 24`
-   - `mass: 0.8`
-   - Initial translation: `y: 24px \to 0px`
+   - `stiffness: 320`
+   - `damping: 26`
+   - `mass: 0.85`
+   - Initial translation: `y: 24px \to 0px` (`scale: 0.96 \to 1`)
 
 ### 3.3 Direction-Aware Horizontal Step Navigation
 Step transitions inside `<ConversationalWizard>` evaluate navigation direction dynamically:
@@ -161,11 +161,11 @@ The `<ErrorBoundary>` component catches unexpected rendering exceptions:
   - **"Return to Original Form":** Re-mounts the comprehensive 21-field form.
 
 ### 4.4 Pavilson Prebuilt Template Integration
-When the LLM pipeline is unavailable or rejected by the AST security validator, AuraGen dynamically resolves one of Pavilson's pre-built templates based on the friction field:
-- **`income-stepper`:** Rendered when friction occurs in `annualIncome`, `monthlyNetIncome`, or `employmentStatus`.
-- **`loan-details`:** Rendered when friction occurs in `monthlyHousingPayment` or liability balances.
-- **`quick-review`:** Universal 2-step verification wizard used as a fallback for all other fields.
-- If no template matches or templates are disabled, the system cleanly restores the original form.
+When the LLM pipeline is unavailable or rejected by the AST security validator, `getFallbackTemplate(templateId, activeField)` dynamically resolves one of Pavilson's pre-built templates:
+- **`income-stepper` (`PrebuiltIncomeWizard`):** Rendered when `templateId === "income-stepper"` or friction occurs on `annualIncome` or `monthlyNetIncome`.
+- **`loan-details` (`PrebuiltLoanWizard`):** Rendered when `templateId === "loan-details"` or friction occurs on `loanAmount` or `loanPurpose`.
+- **`quick-review` (`PrebuiltQuickReviewWizard`):** Universal confirmation wizard rendered when `templateId === "quick-review"` is explicitly requested.
+- If no template matches or `"none"` / `"unavailable"` is passed, `getFallbackTemplate` returns `null` and the system cleanly restores the original 21-field form.
 
 ### 4.5 Persistent "Back to Original Form" & Bidirectional State Preservation
 A persistent banner (`← Back to Original Form`) is available throughout the simplified experience:
@@ -184,7 +184,7 @@ To ensure the UI transformation comfortably fulfills the 180-second fast-process
 ## 5. Module 4: Frontend Polish, Accessibility & Developer Telemetry HUD
 
 ### 5.1 Source Implementation
-- Telemetry Debug Panel: [frontend/src/components/TelemetryDebugPanel.jsx](file:///c:/Users/Admin/OneDrive/Desktop/Project-1-AuraGen/frontend/src/components/TelemetryDebugPanel.jsx)
+- Telemetry Debug Panel: [frontend/src/components/TelemetryDebugPanel.js](file:///c:/Users/Admin/OneDrive/Desktop/Project-1-AuraGen/frontend/src/components/TelemetryDebugPanel.js) (re-exported via [TelemetryDebugPanel.jsx](file:///c:/Users/Admin/OneDrive/Desktop/Project-1-AuraGen/frontend/src/components/TelemetryDebugPanel.jsx))
 - Main Application Shell: [frontend/src/app/page.js](file:///c:/Users/Admin/OneDrive/Desktop/Project-1-AuraGen/frontend/src/app/page.js)
 
 ### 5.2 Accessibility Architecture (WCAG 2.1 AA)
@@ -201,12 +201,11 @@ To ensure the UI transformation comfortably fulfills the 180-second fast-process
    - Fully visible high-contrast focus rings (`focus-visible:ring-2 focus-visible:ring-indigo-500`).
 
 ### 5.3 Developer Telemetry Debug HUD
-A collapsible developer diagnostic cockpit is available via the bottom-right HUD pill or shortcut:
-- Real-time Cognitive Load Score with color-coded status badge (`CALM`, `ELEVATED`, `HIGH`).
-- Dynamic Threshold (`70`) and Cooldown countdown (seconds remaining).
-- Active Interface Mode (`standard`, `simplifying`, `wizard`, `fallback`).
-- Rolling Window interaction tallies and channel metrics.
-- WebSocket streaming cadence and connection health.
+A collapsible developer diagnostic cockpit (`Debug HUD`) is available via the bottom-right floating pill button (press `Escape` to collapse):
+- Real-time Cognitive Load Score (`score` and `rawScore`) against the configured trigger threshold (`70`).
+- Active Interface Mode (`"form"`, `"loading"`, `"wizard"`, `"fallback-template"`).
+- Generation timing (`durationMs`), AST cache status (`cachedStatus`), and fallback diagnostics (`fallbackStatus`).
+- Deterministic test triggers (`onResetTelemetry`, `onSimulateTimeout`, `onSimulateValidationFailure`).
 
 ---
 
@@ -232,7 +231,7 @@ AuraGen employs a futuristic, high-contrast dark SaaS aesthetic:
 
 ## 7. Automated Test Matrix & Verification Coverage
 
-The frontend verification suite comprises **44 passing tests across 7 test suites** (plus 5 backend tests, totaling 49 tests):
+The frontend verification suite comprises **45 passing tests across 7 test suites** (plus 5 backend tests, totaling 50 tests):
 
 | Test Suite File | Test Count | Key Invariants Verified |
 | :--- | :--- | :--- |
@@ -244,7 +243,7 @@ The frontend verification suite comprises **44 passing tests across 7 test suite
 | `tests/formRevert.test.mjs` | **4** | Full round-trip preservation of all 21 form fields upon revert, multiple back-and-forth switches without value regression, `revertMorphVariant` spring parameters, `{ type: "revert" }` protocol dispatch. |
 | `tests/accessibilityAndDebug.test.mjs` | **3** | `prefers-reduced-motion` variant transformation, ARIA transition announcement string generation, `TelemetryDebugPanel` semantic rendering and prop propagation. |
 | **Backend Integration Suite** | **5** | HTTP `/health` 200 OK, WebSocket handshake, schema validation, low-score logging, threshold breach code generation. |
-| **Total Automated Tests** | **49** | **100% Passing Status** |
+| **Total Automated Tests** | **50** | **100% Passing Status (45 Frontend + 5 Backend)** |
 
 ---
 
