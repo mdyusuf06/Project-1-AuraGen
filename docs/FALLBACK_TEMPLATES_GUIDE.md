@@ -23,6 +23,11 @@ When cognitive friction crosses the trigger threshold (`70` pts), `GenerationFal
 | **`loan-details`** | `PrebuiltLoanWizard` | `loanAmount`, `loanPurpose` | Loan amount, term (`loanTermMonths`), and purpose assistant. |
 | **`quick-review`** | `PrebuiltQuickReviewWizard` | Explicit `templateId: "quick-review"` | Universal review and confirmation assistant preserving entered form values. |
 
+### React Hook Integration (`useGenerationFallback.js`)
+- Wraps `GenerationFallbackManager` for React components in [`frontend/src/fallback/useGenerationFallback.js`](../frontend/src/fallback/useGenerationFallback.js).
+- Exposes `{ isGenerating, fallbackState, hasTriggeredFallback, startGeneration, cancelGeneration, resetFallback, handleMessage, handleConnectionFailure }`.
+- Automatically calls `handleConnectionFailure` if `isGenerating` is active when `isConnected` drops to `false` or `wsStatus` becomes `"disconnected"` or `"error"`, and cleans up active timers on unmount.
+
 ### Dynamic Registration & Graceful Revert
 - External modules (such as Pavilson's validator/template bundle) can register additional templates via `registerFallbackTemplate(templateId, component)`.
 - Passing `"none"`, `"unavailable"`, or an unmapped `(templateId, activeField)` combination causes `getFallbackTemplate` to return `null`, prompting `GenerationFallbackManager` to invoke `onRestoreOriginal` and cleanly restore the 21-field form.

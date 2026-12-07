@@ -54,7 +54,16 @@ Notifies the backend when the user reverts to the full 21-field form, carrying p
 
 ## 2. Server-to-Client Messages
 
+- `connected`: Emitted immediately upon WebSocket handshake `{ type: "connected", threshold, timestamp }`.
+- `reverted`: Acknowledgement emitted after server clears in-flight generation `{ type: "reverted", sessionId, timestamp }`.
+- `error`: Schema rejection payload emitted when `validateTelemetryMessage()` fails `{ type: "error", message: "Invalid telemetry message format", errors }`.
 - `component`: Full generated React wizard payload `{ type: "component", code }` (cancels `GenerationFallbackManager` 4s timer).
 - `component_chunk`: Progressive token stream `{ type: "component_chunk", chunk, index }`.
 - `validation_failed`: AST security validator rejection `{ type: "validation_failed", errors, templateId }` (triggers safe fallback template).
 - `fallback`: Server directive to activate a prebuilt template `{ type: "fallback", reason, templateId }`.
+
+## 3. HTTP Health Endpoint & Server Validation Rules
+
+- **`GET /health` (`backend/src/server.js`):** Returns HTTP `200 OK` JSON `{ status: "ok", service: "auragen-websocket-server", threshold, cooldownMs, connectedClients, timestamp }`.
+- **Telemetry Schema (`backend/src/validators/telemetryValidator.js`):** Enforces positive finite `timestamp`, non-empty `sessionId`, `cognitiveLoadScore` in `[0, 100]`, non-negative `mouseVelocity` / `hesitationMs` / `rageClicks`, `clickErrorRate` in `[0, 1]`, string `activeField`, and optional `userInput` (object) and `formFields` (array).
+- **Server Cooldown vs Client Cooldown:** `backend/src/config/constants.js` defaults `GENERATION_COOLDOWN_MS` to `3000ms` per `(sessionId, activeField)` pair, complementing the `60,000ms` client cooldown in `useTelemetry`.

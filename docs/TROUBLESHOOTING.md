@@ -60,9 +60,9 @@ The Telemetry HUD header displays `WS Disconnected` (amber pulse) or `WS Reconne
      NEXT_PUBLIC_WS_URL=ws://localhost:8080
      ```
    - If using remote or Docker deployments, ensure `ws://` protocol matches host network routing.
-3. **Exponential Backoff Active:**
-   - The underlying `wsService.js` retries connection with exponential backoff (`1000ms`, `2000ms`, `4000ms`, up to `30000ms`).
-   - Starting the backend server will automatically trigger successful reconnection on the next retry interval.
+3. **Exponential Backoff with Jitter Active:**
+   - The underlying `wsService.js` retries connections using `baseReconnectDelayMs = 1000ms` capped at `maxReconnectDelayMs = 15000ms` (`1000ms`, `2000ms`, `4000ms`, `8000ms`, `15000ms`), plus `0–299ms` random jitter.
+   - Starting the backend server automatically triggers reconnection on the next retry interval; clean disconnects while `CONNECTING` defer `.close(1000)` until `onopen` to prevent browser handshake warnings.
 
 ---
 

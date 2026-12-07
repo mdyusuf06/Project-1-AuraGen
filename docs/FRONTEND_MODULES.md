@@ -141,6 +141,7 @@ The `getAccessibleVariant` function inspects system accessibility preferences:
 ## 4. Module 3: frontend/fallback – Resilient UI Fallbacks & State Preservation
 
 ### 4.1 Source Implementation
+- Fallback Hook Wrapper: [frontend/src/fallback/useGenerationFallback.js](file:///c:/Users/Admin/OneDrive/Desktop/Project-1-AuraGen/frontend/src/fallback/useGenerationFallback.js)
 - Fallback Manager: [frontend/src/fallback/generationFallbackManager.js](file:///c:/Users/Admin/OneDrive/Desktop/Project-1-AuraGen/frontend/src/fallback/generationFallbackManager.js)
 - Shimmer Skeleton: [frontend/src/fallback/WizardLoadingSkeleton.js](file:///c:/Users/Admin/OneDrive/Desktop/Project-1-AuraGen/frontend/src/fallback/WizardLoadingSkeleton.js)
 - Error Boundary: [frontend/src/fallback/ErrorBoundary.js](file:///c:/Users/Admin/OneDrive/Desktop/Project-1-AuraGen/frontend/src/fallback/ErrorBoundary.js)
