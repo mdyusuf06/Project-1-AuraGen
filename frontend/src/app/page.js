@@ -12,6 +12,7 @@ import SimulatedCursorOverlay from "../components/SimulatedCursorOverlay";
 import GeneratedCodeDrawer from "../components/GeneratedCodeDrawer";
 import DynamicRenderer from "../components/DynamicRenderer";
 import TelemetryDebugPanel from "../components/TelemetryDebugPanel";
+import StateIntegrityOverlay from "../components/StateIntegrityOverlay";
 import {
   ErrorBoundary,
   WizardLoadingSkeleton,
@@ -220,6 +221,10 @@ export default function AuraGenDemoPage() {
     return prefilled;
   }, [formState]);
 
+  // Dual-memory mirrors monitored continuously by StateIntegrityOverlay
+  const [financialFormMemory, setFinancialFormMemory] = useState(() => sharedFormValues);
+  const [aiWizardMemory, setAiWizardMemory] = useState(() => extractedWizardInitialValues);
+
   // Unified onChange handler: syncs any new data typed inside DynamicRenderer / wizards back into central state
   const handleUnifiedWizardChange = useCallback(
     (updatedValues, changedPatch) => {
@@ -232,6 +237,9 @@ export default function AuraGenDemoPage() {
         ...latestFormValuesRef.current,
         ...incoming
       };
+
+      setAiWizardMemory((prev) => ({ ...prev, ...incoming }));
+      setFinancialFormMemory((prev) => ({ ...prev, ...incoming }));
 
       setSharedFormValues((prev) => {
         let hasDiff = false;
@@ -314,6 +322,8 @@ export default function AuraGenDemoPage() {
       ...prev,
       ...latestSnapshotValues
     }));
+    setFinancialFormMemory(latestSnapshotValues);
+    setAiWizardMemory(latestSnapshotValues);
 
     setFormContext((prev) => ({
       ...prev,
@@ -967,6 +977,13 @@ export default function AuraGenDemoPage() {
           </motion.button>
         )}
       </AnimatePresence>
+
+      {/* Hidden Real-Time React State Integrity Debug Overlay (Toggle: Ctrl+Shift+M) */}
+      <StateIntegrityOverlay
+        financialFormState={financialFormMemory}
+        aiWizardState={aiWizardMemory}
+        uiMode={viewMode}
+      />
 
       {/* Development Telemetry Debug Cockpit (Collapsible floating panel) */}
       <TelemetryDebugPanel
