@@ -72,7 +72,10 @@ export function createAuraGenServer({
       } catch {}
 
       if (parsed && parsed.type === "revert") {
-        const sid = parsed.sessionId || "anonymous";
+        const sid =
+          typeof parsed.sessionId === "string" && parsed.sessionId.trim().length > 0
+            ? parsed.sessionId.trim()
+            : "anonymous";
         console.log(`[WS] Revert message received for session "${sid}". Resetting in-flight state.`);
         const state = sessionStates.get(sid);
         if (state) {

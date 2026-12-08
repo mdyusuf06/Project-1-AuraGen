@@ -23,7 +23,11 @@ export const DEFAULT_GENERATION_TIMEOUT_MS = 4000;
 
 export class GenerationFallbackManager {
   constructor(options = {}) {
-    this.timeoutMs = options.timeoutMs ?? DEFAULT_GENERATION_TIMEOUT_MS;
+    const rawTimeout = options.timeoutMs;
+    this.timeoutMs =
+      typeof rawTimeout === "number" && Number.isFinite(rawTimeout) && rawTimeout >= 0
+        ? rawTimeout
+        : DEFAULT_GENERATION_TIMEOUT_MS;
     this.templateResolver = options.templateResolver || getFallbackTemplate;
 
     // Callbacks
@@ -127,8 +131,11 @@ export class GenerationFallbackManager {
   handleMessage(msg) {
     if (!msg || typeof msg !== "object") return;
 
-    // Requirement 8: Cancel timeout handling when generation succeeds
+    // Requirement 8: Cancel timeout handling when generation succeeds (ignore late arrivals post-fallback)
     if (msg.type === "component" && typeof msg.code === "string") {
+      if (this.hasTriggeredFallback) {
+        return;
+      }
       this.isGenerating = false;
       if (this.timeoutTimer) {
         clearTimeout(this.timeoutTimer);

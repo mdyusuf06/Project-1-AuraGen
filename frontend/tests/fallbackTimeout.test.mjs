@@ -281,8 +281,96 @@ console.log("=================================================================")
 }
 
 // -----------------------------------------------------------------------------
+// Test 10: Late Component Arrival After Fallback Does Not Fire onSuccess
+// -----------------------------------------------------------------------------
+{
+  let fallbackCount = 0;
+  let successCount = 0;
+
+  const manager = new GenerationFallbackManager({
+    timeoutMs: 25,
+    onFallback: () => {
+      fallbackCount += 1;
+    },
+    onSuccess: () => {
+      successCount += 1;
+    }
+  });
+
+  manager.startGeneration({ activeField: "annualIncome" });
+  await new Promise((resolve) => setTimeout(resolve, 45));
+
+  // Late component arrives after timeout fallback already fired
+  manager.handleMessage({
+    type: "component",
+    code: "export default function LateWizard() { return null; }"
+  });
+
+  assert.equal(fallbackCount, 1, "Fallback should have fired once on timeout");
+  assert.equal(successCount, 0, "Late component arrival after fallback must NOT fire onSuccess");
+
+  console.log("✅ Test 10 Passed: Late component arrival suppressed after fallback activation");
+}
+
+// -----------------------------------------------------------------------------
+// Test 11: Explicit Server Fallback Directive & Malformed Message Safety
+// -----------------------------------------------------------------------------
+{
+  let fallbackState = null;
+
+  const manager = new GenerationFallbackManager({
+    timeoutMs: 500,
+    onFallback: (state) => {
+      fallbackState = state;
+    }
+  });
+
+  manager.startGeneration({ activeField: "annualIncome" });
+
+  // Null / primitive messages should be safely ignored
+  manager.handleMessage(null);
+  manager.handleMessage("invalid-string");
+  assert.equal(manager.isGenerating, true, "Malformed messages must not disrupt active generation");
+
+  // Explicit server fallback directive targeting quick-review
+  manager.handleMessage({
+    type: "fallback",
+    reason: "LLM rate limit reached",
+    templateId: "quick-review"
+  });
+
+  assert.ok(fallbackState, "Explicit fallback directive must trigger fallback");
+  assert.equal(fallbackState.templateId, "quick-review");
+  assert.equal(fallbackState.hasTemplate, true);
+  assert.equal(fallbackState.reason, "LLM rate limit reached");
+
+  console.log("✅ Test 11 Passed: Server fallback directive & malformed message safety verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 12: Non-Finite / Negative timeoutMs Falls Back to 4000ms Default
+// -----------------------------------------------------------------------------
+{
+  const nanTimeoutManager = new GenerationFallbackManager({ timeoutMs: NaN });
+  const negativeTimeoutManager = new GenerationFallbackManager({ timeoutMs: -100 });
+
+  assert.equal(
+    nanTimeoutManager.timeoutMs,
+    DEFAULT_GENERATION_TIMEOUT_MS,
+    "NaN timeoutMs must default to 4000ms"
+  );
+  assert.equal(
+    negativeTimeoutManager.timeoutMs,
+    DEFAULT_GENERATION_TIMEOUT_MS,
+    "Negative timeoutMs must default to 4000ms"
+  );
+
+  console.log("✅ Test 12 Passed: Invalid constructor timeoutMs safely defaults to 4000ms");
+}
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 console.log("=================================================================");
-console.log("🎉 All 9 Generation Timeout & Fallback Handling tests passed!");
+console.log("🎉 All 12 Generation Timeout & Fallback Handling tests passed!");
 console.log("=================================================================");

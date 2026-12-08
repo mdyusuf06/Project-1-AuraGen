@@ -47,6 +47,7 @@ function useTelemetry(options: TelemetryOptions): TelemetryReturn
 In addition to `useTelemetry`, [`useTelemetry.js`](../frontend/src/hooks/useTelemetry.js) exports calibrated pure functions for unit testing and server-side verification:
 
 - `DEFAULT_WEIGHTS`: `{ velocityVariance: 25, directionChanges: 20, hesitation: 25, rageClicks: 20, clickErrorRate: 10 }`
-- `normalizeTelemetryMetrics(metrics)`: Normalizes raw channels into `[0, 100]` (with standard deviation scaling against `600 px/s` when `velocityVariance > 2500`).
-- `computeCognitiveLoadScore(metrics, customWeights)`: Computes weighted, clamped `[0, 100]` raw score supporting both point and fractional weights.
-- `applyExponentialSmoothing(prevScore, rawScore, alpha = 0.65)`: Asymmetric smoothing guard (`NaN` and `Infinity` safe) using fast attack (`<= 0.45`) and gentle decay (`0.65`).
+- `normalizeTelemetryMetrics(metrics)`: Normalizes raw channels into `[0, 100]` (`NaN`/non-finite safe, with standard deviation scaling against `600 px/s` when `velocityVariance > 2500`).
+- `computeCognitiveLoadScore(metrics, customWeights)`: Computes weighted, clamped `[0, 100]` raw score supporting both point and fractional weights (falling back to defaults for non-finite or negative weights).
+- `applyExponentialSmoothing(prevScore, rawScore, alpha = 0.65)`: Asymmetric smoothing guard (`NaN` and `Infinity` safe, clamping `alpha` within `[0, 1]` with `0.65` default) using fast attack (`<= 0.45`) and gentle decay (`0.65`).
+- `simulateConfusion` / `simulateCalmUser` (`telemetrySimulator.js`): Return controller `{ stop, isRunning, getFrames }` (with `simulateConfusion` also exposing `getStats()` for `{ elapsedMs, framesCount, rageClickCounter }`).

@@ -7,6 +7,16 @@
  *  - Pub/sub message subscription (`onMessage`)
  */
 
+function safeFiniteNumber(val, fallback = 0) {
+  const num = Number(val);
+  return Number.isFinite(num) ? num : fallback;
+}
+
+function normalizeSessionId(sessionId) {
+  const trimmed = String(sessionId ?? "").trim();
+  return trimmed.length > 0 ? trimmed : "anonymous";
+}
+
 export function createAuraGenWsService(url, options = {}) {
   const {
     baseReconnectDelayMs = 1000,
@@ -64,7 +74,7 @@ export function createAuraGenWsService(url, options = {}) {
   }
 
   function connect() {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || typeof url !== "string" || url.trim().length === 0) return;
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
       return;
     }
@@ -155,18 +165,18 @@ export function createAuraGenWsService(url, options = {}) {
 
     const normalizedPayload = {
       type: "telemetry",
-      sessionId: String(telemetry.sessionId || "anonymous"),
-      timestamp: Number(telemetry.timestamp || Date.now()),
+      sessionId: normalizeSessionId(telemetry?.sessionId),
+      timestamp: safeFiniteNumber(telemetry?.timestamp, Date.now()),
       metrics: {
-        mouseVelocity: Number(telemetry.metrics?.mouseVelocity ?? 0),
-        velocityVariance: Number(telemetry.metrics?.velocityVariance ?? 0),
-        hesitationMs: Number(telemetry.metrics?.hesitationMs ?? 0),
-        rageClicks: Number(telemetry.metrics?.rageClicks ?? 0),
-        clickErrorRate: Number(telemetry.metrics?.clickErrorRate ?? 0),
-        directionChanges: Number(telemetry.metrics?.directionChanges ?? 0)
+        mouseVelocity: Math.max(0, safeFiniteNumber(telemetry?.metrics?.mouseVelocity)),
+        velocityVariance: Math.max(0, safeFiniteNumber(telemetry?.metrics?.velocityVariance)),
+        hesitationMs: Math.max(0, safeFiniteNumber(telemetry?.metrics?.hesitationMs)),
+        rageClicks: Math.max(0, safeFiniteNumber(telemetry?.metrics?.rageClicks)),
+        clickErrorRate: Math.min(1, Math.max(0, safeFiniteNumber(telemetry?.metrics?.clickErrorRate))),
+        directionChanges: Math.max(0, safeFiniteNumber(telemetry?.metrics?.directionChanges))
       },
-      cognitiveLoadScore: Number(telemetry.cognitiveLoadScore ?? 0),
-      activeField: String(telemetry.activeField ?? "")
+      cognitiveLoadScore: Math.min(100, Math.max(0, safeFiniteNumber(telemetry?.cognitiveLoadScore))),
+      activeField: String(telemetry?.activeField ?? "")
     };
 
     // Pass optional context if provided (ready for Week 3 state preservation)
@@ -195,7 +205,7 @@ export function createAuraGenWsService(url, options = {}) {
 
     const payload = {
       type: "revert",
-      sessionId: String(sessionId || "anonymous"),
+      sessionId: normalizeSessionId(sessionId),
       timestamp: Date.now()
     };
 

@@ -20,6 +20,10 @@ function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
 }
 
+function safeFiniteNonNeg(val, fallback = 0) {
+  return typeof val === "number" && Number.isFinite(val) && val >= 0 ? val : fallback;
+}
+
 /**
  * Week 2 Calibrated Cognitive Load Weights:
  * - Velocity variance: 0.25 (25 pts)
@@ -62,25 +66,25 @@ export function normalizeTelemetryMetrics(metrics) {
 
   // Velocity Variance normalization (0 - 100)
   let normVariance = 0;
-  if (velocityVariance !== null && velocityVariance !== undefined && velocityVariance >= 0) {
+  if (typeof velocityVariance === "number" && Number.isFinite(velocityVariance) && velocityVariance >= 0) {
     const stdDev =
       velocityVariance > 2500 ? Math.sqrt(velocityVariance) : velocityVariance;
     normVariance = clamp((stdDev / 600) * 100, 0, 100);
-  } else if (mouseVelocity !== undefined && mouseVelocity !== null && mouseVelocity >= 0) {
+  } else if (typeof mouseVelocity === "number" && Number.isFinite(mouseVelocity) && mouseVelocity >= 0) {
     normVariance = clamp((mouseVelocity / 1200) * 100, 0, 100);
   }
 
   // Hesitation normalization (0 - 100, max 8000ms)
-  const normHesitation = clamp((hesitationMs / 8000) * 100, 0, 100);
+  const normHesitation = clamp((safeFiniteNonNeg(hesitationMs) / 8000) * 100, 0, 100);
 
   // Rage clicks normalization (0 - 100, max 3 incidents)
-  const normRageClicks = clamp((rageClicks / 3) * 100, 0, 100);
+  const normRageClicks = clamp((safeFiniteNonNeg(rageClicks) / 3) * 100, 0, 100);
 
   // Click error rate normalization (0 - 100)
-  const normClickErrors = clamp(clickErrorRate * 100, 0, 100);
+  const normClickErrors = clamp(safeFiniteNonNeg(clickErrorRate) * 100, 0, 100);
 
   // Direction changes normalization (0 - 100, max 12 changes)
-  const normDirection = clamp((directionChanges / 12) * 100, 0, 100);
+  const normDirection = clamp((safeFiniteNonNeg(directionChanges) / 12) * 100, 0, 100);
 
   return {
     velocityVariance: Number(normVariance.toFixed(1)),
@@ -108,7 +112,8 @@ export function computeCognitiveLoadScore(metrics, customWeights = {}) {
 
   // Allow weights specified either as points (25) or fractions (0.25)
   const getWeightFraction = (key, fallbackKey, defaultPts) => {
-    const val = weights[key] ?? (fallbackKey ? weights[fallbackKey] : undefined) ?? defaultPts;
+    const raw = weights[key] ?? (fallbackKey ? weights[fallbackKey] : undefined);
+    const val = typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : defaultPts;
     return val > 1 ? val / 100 : val;
   };
 
@@ -141,9 +146,11 @@ export function applyExponentialSmoothing(prevScore, rawScore, alpha = 0.65) {
   if (typeof rawScore !== "number" || !Number.isFinite(rawScore) || isNaN(rawScore)) {
     return clamp(prevScore, 0, 100);
   }
+  const safeAlpha =
+    typeof alpha === "number" && Number.isFinite(alpha) ? clamp(alpha, 0, 1) : 0.65;
   const clampedRaw = clamp(rawScore, 0, 100);
   const clampedPrev = clamp(prevScore, 0, 100);
-  const effAlpha = clampedRaw > clampedPrev ? Math.min(alpha, 0.45) : alpha;
+  const effAlpha = clampedRaw > clampedPrev ? Math.min(safeAlpha, 0.45) : safeAlpha;
   return Math.round(clampedPrev * effAlpha + clampedRaw * (1 - effAlpha));
 }
 

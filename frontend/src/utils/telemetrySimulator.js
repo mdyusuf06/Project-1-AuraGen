@@ -85,7 +85,6 @@ export function simulateConfusion(options = {}) {
   let currentY = 300;
   let lastClickTime = 0;
   let rageClickCounter = 0;
-  let pauseUntilMs = 0;
 
   // History buffer for reporting
   const frames = [];
@@ -181,7 +180,12 @@ export function simulateConfusion(options = {}) {
   return {
     stop,
     isRunning: () => isRunning,
-    getFrames: () => frames
+    getFrames: () => frames,
+    getStats: () => ({
+      elapsedMs,
+      framesCount: frames.length,
+      rageClickCounter
+    })
   };
 }
 
@@ -276,8 +280,27 @@ export function simulateCalmUser(options = {}) {
   return {
     stop,
     isRunning: () => isRunning,
-    getFrames: () => frames
+    getFrames: () => frames,
+    getStats: () => ({
+      elapsedMs,
+      framesCount: frames.length,
+      rageClickCounter
+    })
   };
+}
+
+/**
+ * Escapes a single CSV field according to RFC-4180 when it contains commas, quotes, or newlines.
+ *
+ * @param {*} value Cell value to serialize
+ * @returns {string} Escaped CSV cell string
+ */
+function escapeCsvCell(value) {
+  const str = String(value ?? "");
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
 }
 
 /**
@@ -307,20 +330,24 @@ export function generateTelemetryReportCSV(historyRecords = []) {
   }
 
   const rows = historyRecords.map((r) => {
+    const scoreValue = r.score ?? r.cognitiveLoadScore ?? 0;
+    const thresholdValue = r.threshold ?? 70;
     return [
       r.timestamp || new Date().toISOString(),
       r.timeSeconds ?? 0,
-      r.score ?? r.cognitiveLoadScore ?? 0,
-      r.rawScore ?? r.score ?? 0,
-      r.threshold ?? 70,
-      Boolean(r.isThresholdReached ?? (r.score >= (r.threshold || 70))),
+      scoreValue,
+      r.rawScore ?? scoreValue,
+      thresholdValue,
+      Boolean(r.isThresholdReached ?? (scoreValue >= thresholdValue)),
       r.velocityVariance ?? r.metrics?.velocityVariance ?? 0,
       r.hesitationMs ?? r.metrics?.hesitationMs ?? 0,
       r.rageClicks ?? r.metrics?.rageClicks ?? 0,
       r.clickErrorRate ?? r.metrics?.clickErrorRate ?? 0,
       r.directionChanges ?? r.metrics?.directionChanges ?? 0,
       r.mode || "normal"
-    ].join(",");
+    ]
+      .map(escapeCsvCell)
+      .join(",");
   });
 
   return [headers.join(","), ...rows].join("\n");

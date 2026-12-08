@@ -465,6 +465,104 @@ console.log("=================================================================")
   console.log("✅ Test 14 Passed: Hesitation dwell progression & rage click clustering verified");
 }
 
+// -----------------------------------------------------------------------------
+// Test 15: NaN / Non-Numeric Channel & Malformed Custom Weight Safeguards
+// -----------------------------------------------------------------------------
+{
+  const nanNorm = normalizeTelemetryMetrics({
+    mouseVelocity: NaN,
+    velocityVariance: "bad",
+    hesitationMs: NaN,
+    rageClicks: undefined,
+    clickErrorRate: NaN,
+    directionChanges: Infinity
+  });
+
+  for (const [key, value] of Object.entries(nanNorm)) {
+    assert.ok(Number.isFinite(value), `Normalized ${key} must be finite even for malformed inputs`);
+    assert.equal(value, 0, `Malformed ${key} must safely normalize to 0`);
+  }
+
+  const fallbackWeightScore = computeCognitiveLoadScore(
+    {
+      velocityVariance: 90000,
+      hesitationMs: 4000,
+      rageClicks: 3,
+      clickErrorRate: 0.5,
+      directionChanges: 6
+    },
+    { velocityVariance: NaN, hesitation: -10 }
+  );
+  assert.ok(
+    Number.isFinite(fallbackWeightScore) && fallbackWeightScore >= 0 && fallbackWeightScore <= 100,
+    "Malformed custom weights must fall back to defaults without producing NaN"
+  );
+
+  console.log("✅ Test 15 Passed: NaN/non-numeric metric channels & malformed custom weights sanitized");
+}
+
+// -----------------------------------------------------------------------------
+// Test 16: Exponential Smoothing Alpha Clamping & Invalid Alpha Recovery
+// -----------------------------------------------------------------------------
+{
+  const invalidAlphaScore = applyExponentialSmoothing(40, 80, NaN);
+  assert.ok(
+    Number.isFinite(invalidAlphaScore) && invalidAlphaScore >= 40 && invalidAlphaScore <= 80,
+    "Invalid NaN alpha must fall back to safe default smoothing factor"
+  );
+
+  const clampedAlphaHigh = applyExponentialSmoothing(100, 0, 5);
+  assert.equal(clampedAlphaHigh, 100, "Alpha > 1 must clamp to 1.0 (full retention)");
+
+  const clampedAlphaLow = applyExponentialSmoothing(20, 90, -2);
+  assert.equal(clampedAlphaLow, 90, "Alpha < 0 must clamp to 0.0 (immediate step to target)");
+
+  console.log("✅ Test 16 Passed: Exponential smoothing alpha clamping & NaN alpha recovery verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 17: CSV Export cognitiveLoadScore Fallback & RFC-4180 Cell Escaping
+// -----------------------------------------------------------------------------
+{
+  const csv = generateTelemetryReportCSV([
+    {
+      timestamp: "2026-12-08T09:00:00.000Z",
+      timeSeconds: 12,
+      cognitiveLoadScore: 78,
+      threshold: 70,
+      velocityVariance: 140000,
+      hesitationMs: 5200,
+      rageClicks: 3,
+      clickErrorRate: 0.3,
+      directionChanges: 8,
+      mode: 'confused, "test"'
+    }
+  ]);
+
+  const lines = csv.trim().split("\n");
+  assert.equal(lines.length, 2, "CSV must contain header + 1 data row");
+  assert.ok(lines[1].includes(",78,78,70,true,"), "ThresholdReached must evaluate true when cognitiveLoadScore >= threshold");
+  assert.ok(lines[1].endsWith(',"confused, ""test"""'), "CSV cell containing commas and quotes must be RFC-4180 escaped");
+
+  console.log("✅ Test 17 Passed: CSV export cognitiveLoadScore fallback & RFC-4180 escaping verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 18: Simulator Controller getStats() & Idempotent Stop
+// -----------------------------------------------------------------------------
+{
+  const sim = simulateConfusion({ durationMs: 5000 });
+  const stats = sim.getStats();
+  assert.equal(typeof stats.elapsedMs, "number");
+  assert.equal(typeof stats.framesCount, "number");
+  assert.equal(typeof stats.rageClickCounter, "number");
+  sim.stop();
+  sim.stop(); // Should be safely idempotent
+  assert.equal(sim.isRunning(), false, "Repeated stop() calls must remain safe and keep isRunning false");
+
+  console.log("✅ Test 18 Passed: Simulator getStats() telemetry summary & idempotent stop verified");
+}
+
 console.log("\n=================================================================");
-console.log("🎉 All 14 Unit Tests Passed Successfully!");
+console.log("🎉 All 18 Unit Tests Passed Successfully!");
 console.log("=================================================================");

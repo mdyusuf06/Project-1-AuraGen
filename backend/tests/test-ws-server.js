@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { WebSocket } from "ws";
 import { createAuraGenServer } from "../src/server.js";
+import { validateTelemetryMessage } from "../src/validators/telemetryValidator.js";
 
 async function runBackendTests() {
   console.log("=================================================================");
@@ -108,6 +109,81 @@ async function runBackendTests() {
     assert.ok(componentMsg.code.includes("export default function DynamicFormWizard"), "Code should include default export component");
     assert.ok(componentMsg.code.includes("annualIncome"), "Code should reference activeField 'annualIncome'");
     console.log("✅ Test 5 Passed: High cognitiveLoadScore (86 >= 70) triggered generateComponent() and returned { type: 'component', code }");
+
+    // 5. Test cooldown suppression for repeated high score on same session & field
+    const countBeforeCooldown = receivedMessages.length;
+    ws.send(
+      JSON.stringify({
+        type: "telemetry",
+        sessionId: "test_sess_01",
+        timestamp: Date.now(),
+        metrics: {
+          mouseVelocity: 600,
+          hesitationMs: 14000,
+          rageClicks: 5,
+          clickErrorRate: 0.5
+        },
+        cognitiveLoadScore: 89,
+        activeField: "annualIncome"
+      })
+    );
+    await new Promise((r) => setTimeout(r, 150));
+    const duplicateComponent = receivedMessages.slice(countBeforeCooldown).find((m) => m.type === "component");
+    assert.equal(duplicateComponent, undefined, "Cooldown must suppress duplicate component generation");
+    console.log("✅ Test 6 Passed: Cooldown suppressed duplicate component generation on same session & field");
+
+    // 6. Test revert protocol message & sessionId whitespace trimming
+    ws.send(
+      JSON.stringify({
+        type: "revert",
+        sessionId: "  test_sess_01  ",
+        timestamp: Date.now()
+      })
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    const revertedReply = receivedMessages.find((m) => m.type === "reverted");
+    assert.ok(revertedReply, "Should receive reverted acknowledgement");
+    assert.equal(revertedReply.sessionId, "test_sess_01", "Reverted sessionId should be trimmed");
+    console.log("✅ Test 7 Passed: WebSocket revert acknowledged with trimmed sessionId");
+
+    // 7. Test validateTelemetryMessage optional metric preservation & bounds rejection
+    const validWithOptionals = validateTelemetryMessage({
+      type: "telemetry",
+      sessionId: "  sess_opt_01 ",
+      timestamp: Date.now(),
+      metrics: {
+        mouseVelocity: 310,
+        velocityVariance: 98000,
+        hesitationMs: 3200,
+        rageClicks: 2,
+        clickErrorRate: 0.25,
+        directionChanges: 5
+      },
+      cognitiveLoadScore: 68,
+      activeField: "annualIncome"
+    });
+    assert.equal(validWithOptionals.valid, true, "Payload with valid optional metrics should pass");
+    assert.equal(validWithOptionals.data.metrics.velocityVariance, 98000);
+    assert.equal(validWithOptionals.data.metrics.directionChanges, 5);
+
+    const invalidOptionals = validateTelemetryMessage({
+      type: "telemetry",
+      sessionId: "sess_opt_02",
+      timestamp: Date.now(),
+      metrics: {
+        mouseVelocity: 100,
+        velocityVariance: -50,
+        hesitationMs: 500,
+        rageClicks: 0,
+        clickErrorRate: 1.5,
+        directionChanges: -1
+      },
+      cognitiveLoadScore: 20,
+      activeField: "fullName"
+    });
+    assert.equal(invalidOptionals.valid, false, "Negative optional metrics or clickErrorRate > 1 must fail");
+    assert.ok(invalidOptionals.errors.length >= 3, "Should report all three metric validation errors");
+    console.log("✅ Test 8 Passed: validateTelemetryMessage preserves optional metrics and rejects out-of-bounds values");
 
     ws.close();
   } finally {

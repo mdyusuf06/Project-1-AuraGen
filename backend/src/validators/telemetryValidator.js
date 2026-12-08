@@ -73,10 +73,20 @@ export function validateTelemetryMessage(rawMessage) {
   if (!payload.metrics || typeof payload.metrics !== "object" || Array.isArray(payload.metrics)) {
     errors.push(`"metrics" must be an object containing mouseVelocity, hesitationMs, rageClicks, and clickErrorRate.`);
   } else {
-    const { mouseVelocity, hesitationMs, rageClicks, clickErrorRate } = payload.metrics;
+    const {
+      mouseVelocity,
+      velocityVariance,
+      hesitationMs,
+      rageClicks,
+      clickErrorRate,
+      directionChanges
+    } = payload.metrics;
 
     if (!isFiniteNonNegativeNumber(mouseVelocity)) {
       errors.push(`"metrics.mouseVelocity" must be a non-negative number.`);
+    }
+    if (velocityVariance !== undefined && !isFiniteNonNegativeNumber(velocityVariance)) {
+      errors.push(`Optional "metrics.velocityVariance" must be a non-negative number if provided.`);
     }
     if (!isFiniteNonNegativeNumber(hesitationMs)) {
       errors.push(`"metrics.hesitationMs" must be a non-negative number.`);
@@ -86,6 +96,9 @@ export function validateTelemetryMessage(rawMessage) {
     }
     if (!isFiniteNonNegativeNumber(clickErrorRate) || clickErrorRate > 1) {
       errors.push(`"metrics.clickErrorRate" must be a number between 0 and 1.`);
+    }
+    if (directionChanges !== undefined && !isFiniteNonNegativeNumber(directionChanges)) {
+      errors.push(`Optional "metrics.directionChanges" must be a non-negative number if provided.`);
     }
   }
 
@@ -114,18 +127,26 @@ export function validateTelemetryMessage(rawMessage) {
     return { valid: false, errors };
   }
 
+  const normalizedMetrics = {
+    mouseVelocity: payload.metrics.mouseVelocity,
+    hesitationMs: payload.metrics.hesitationMs,
+    rageClicks: payload.metrics.rageClicks,
+    clickErrorRate: payload.metrics.clickErrorRate
+  };
+  if (payload.metrics.velocityVariance !== undefined) {
+    normalizedMetrics.velocityVariance = payload.metrics.velocityVariance;
+  }
+  if (payload.metrics.directionChanges !== undefined) {
+    normalizedMetrics.directionChanges = payload.metrics.directionChanges;
+  }
+
   return {
     valid: true,
     data: {
       type: payload.type,
       sessionId: payload.sessionId.trim(),
       timestamp: payload.timestamp,
-      metrics: {
-        mouseVelocity: payload.metrics.mouseVelocity,
-        hesitationMs: payload.metrics.hesitationMs,
-        rageClicks: payload.metrics.rageClicks,
-        clickErrorRate: payload.metrics.clickErrorRate
-      },
+      metrics: normalizedMetrics,
       cognitiveLoadScore: payload.cognitiveLoadScore,
       activeField: payload.activeField,
       // Optional downstream context (ready for Week 3 state preservation)

@@ -206,6 +206,7 @@ During ongoing calibration of the `useTelemetry` engine, empirical observations 
 - Active focus management programmatically directs screen-reader focus to the newly mounted assistant container, maintaining WCAG 2.1 AA keyboard accessibility.
 
 ### 10.4 Numerical Safety & Velocity Variance Scaling Guards
-- In `normalizeTelemetryMetrics`, values exceeding `2,500` on `velocityVariance` automatically take `Math.sqrt(velocityVariance)` before dividing by `600 px/s` so both raw pixel-squared variance and pre-computed standard deviation normalize smoothly within `[0, 100]`.
-- `applyExponentialSmoothing` explicitly guards against `NaN`, `Infinity`, and non-numeric inputs, clamping both `prevScore` and `rawScore` to `[0, 100]` to keep HUD rings and analytics charts stable.
+- In `normalizeTelemetryMetrics`, each metric channel is sanitized via `safeFiniteNonNeg` so `NaN`, `Infinity`, or non-numeric values safely resolve to `0` instead of propagating `NaN` through `clamp`. Values exceeding `2,500` on `velocityVariance` automatically take `Math.sqrt(velocityVariance)` before dividing by `600 px/s` so both raw pixel-squared variance and pre-computed standard deviation normalize smoothly within `[0, 100]`.
+- `computeCognitiveLoadScore` validates custom weights for finiteness and non-negativity, falling back to calibrated defaults on malformed entries.
+- `applyExponentialSmoothing` explicitly guards against `NaN`, `Infinity`, and non-numeric inputs (clamping `alpha` to `[0, 1]` with `0.65` fallback and clamping both `prevScore` and `rawScore` to `[0, 100]`) to keep HUD rings and analytics charts stable.
 

@@ -61,7 +61,7 @@ Before staging, committing, and pushing changes to `origin raksha-telemetry`:
    npm --prefix frontend test
    npm --prefix backend test
    ```
-   *Requirement:* All 50 test cases (`45` frontend + `5` backend) must pass with 0 failures.
+   *Requirement:* All 62 test cases (`54` frontend + `8` backend) must pass with 0 failures.
 3. **Verify Production Compilation:**
    ```powershell
    npm --prefix frontend run build

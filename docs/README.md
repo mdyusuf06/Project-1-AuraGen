@@ -41,10 +41,10 @@
 ## 2. Quick Verification Commands
 
 ```powershell
-# Run all frontend unit tests (45 tests across 7 suites)
+# Run all frontend unit tests (54 tests across 7 suites)
 npm --prefix frontend test
 
-# Run backend WebSocket integration tests (5 tests)
+# Run backend WebSocket integration tests (8 tests)
 npm --prefix backend test
 
 # Verify Next.js production build

@@ -7,10 +7,10 @@
 
 ## 1. The 4-Second Countdown Rule
 
-When cognitive friction crosses the trigger threshold (`70` pts), `GenerationFallbackManager` enforces `DEFAULT_GENERATION_TIMEOUT_MS` (`4000ms`):
+When cognitive friction crosses the trigger threshold (`70` pts), `GenerationFallbackManager` enforces `DEFAULT_GENERATION_TIMEOUT_MS` (`4000ms`), falling back to `4000ms` if a non-finite or negative `timeoutMs` is passed to the constructor:
 - `startGeneration({ activeField, templateId })` clears any prior timers and starts an atomic `4,000ms` countdown.
-- If a valid `{ type: "component", code }` payload arrives within 4 seconds, the countdown is cancelled immediately and `onSuccess` fires.
-- If generation times out (`reason: "timeout"`), fails AST validation (`reason: "validation_failed"`), errors, or loses the WebSocket connection, `_triggerFallback` resolves an atomic single-execution fallback.
+- If a valid `{ type: "component", code }` payload arrives within 4 seconds (before fallback has triggered), the countdown is cancelled immediately and `onSuccess` fires. Late `{ type: "component" }` arrivals after fallback has already activated are ignored so `onSuccess` never overrides a fallback transition.
+- If generation times out (`reason: "timeout"`), fails AST validation (`reason: "validation_failed"`), errors, receives an explicit `{ type: "fallback" }` directive, or loses the WebSocket connection, `_triggerFallback` resolves an atomic single-execution fallback.
 - Duplicate fallback triggers during the same episode are blocked by `hasTriggeredFallback`.
 
 ## 2. Prebuilt Template Routing Matrix
