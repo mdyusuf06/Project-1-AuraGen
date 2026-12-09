@@ -151,7 +151,7 @@ Project-1-AuraGen/
     │   │   └── wsService.js                   # WebSocket transport with exponential backoff
     │   └── utils/
     │       └── telemetrySimulator.js          # Confused/Calm simulation & CSV exporter
-    └── tests/                                 # Frontend test suites (54 tests across 7 files)
+    └── tests/                                 # Frontend test suites (64 tests across 7 files)
         ├── accessibilityAndDebug.test.mjs
         ├── animation.test.mjs
         ├── fallback.test.mjs
@@ -292,10 +292,10 @@ AuraGen enforces a fast-processing mandate: the complete end-to-end user assista
 
 ## 🧪 Comprehensive Automated Test Matrix
 
-AuraGen maintains **62 passing tests** across frontend and backend (`54` frontend + `8` backend):
+AuraGen maintains **72 passing tests** across frontend and backend (`64` frontend + `8` backend):
 
 ```bash
-# Run all frontend test suites (54 tests)
+# Run all frontend test suites (64 tests)
 npm --prefix frontend test
 
 # Run backend WebSocket integration suite (8 tests)
@@ -310,10 +310,10 @@ npm --prefix frontend run build
 | `frontend/tests/telemetry.test.mjs` | 18 | Weights, metric normalization, `NaN`/alpha sanitization, score clamping, simulator profiles (`getStats`), RFC-4180 CSV export, minimum activity gate, 60s cooldown, WebSocket schema compliance, numerical stability. |
 | `frontend/tests/animation.test.mjs` | 6 | Spring physics parameters, fade variants, scale down variant (`scale: 0.94`), directional slide offsets ($+36\text{px} / -36\text{px}$). |
 | `frontend/tests/morphAnimation.test.mjs` | 6 | Calibrated 350ms form exit duration, wizard spring entrance, direction-aware step navigation, `prefers-reduced-motion` spatial translation suppression. |
-| `frontend/tests/fallback.test.mjs` | 5 | Shimmer loading skeleton wave rendering, privacy-safe ErrorBoundary exception catching, user recovery actions. |
+| `frontend/tests/fallback.test.mjs` | 8 | Shimmer loading skeleton wave rendering, privacy-safe ErrorBoundary exception catching, user recovery actions, dark-theme prebuilt template contrast & `htmlFor` binding, registry validation. |
 | `frontend/tests/fallbackTimeout.test.mjs` | 12 | 4-second generation timeout, invalid `timeoutMs` fallback, prebuilt template resolution, timeout cancellation, late component suppression, `validation_failed` & `fallback` directive handling, connection drop fallback. |
-| `frontend/tests/formRevert.test.mjs` | 4 | Full 21-field round-trip state preservation, multi-switch stability, `{ type: "revert" }` protocol dispatch. |
-| `frontend/tests/accessibilityAndDebug.test.mjs` | 3 | Reduced motion accessibility adaptations, ARIA live announcements, TelemetryDebugPanel rendering. |
+| `frontend/tests/formRevert.test.mjs` | 8 | Full 21-field round-trip state preservation, multi-switch stability, `{ type: "revert" }` protocol dispatch, schema completeness, `Infinity`/calendar rollover validation, conditional employment rules. |
+| `frontend/tests/accessibilityAndDebug.test.mjs` | 6 | Reduced motion accessibility adaptations, null-safe `getAccessibleVariant`, ARIA live announcements, `TelemetryDebugPanel` ARIA tablist & pill rendering, `AnimatedTransition` wrappers. |
 | `backend/tests/test-ws-server.js` | 8 | HTTP `/health` check, WebSocket handshake, schema & optional metric validation, low-score logging, threshold breach code generation, cooldown suppression, `revert` acknowledgement. |
 
 ---

@@ -19,9 +19,9 @@ When cognitive friction crosses the trigger threshold (`70` pts), `GenerationFal
 
 | Template ID | Component Export | Mapped `activeField` Defaults | Wizard Layout |
 | :--- | :--- | :--- | :--- |
-| **`income-stepper`** | `PrebuiltIncomeWizard` | `annualIncome`, `monthlyNetIncome` | 2-step earnings & employment verification assistant (`incomeVerificationType`, `employmentStatus`, `employerName`). |
-| **`loan-details`** | `PrebuiltLoanWizard` | `loanAmount`, `loanPurpose` | Loan amount, term (`loanTermMonths`), and purpose assistant. |
-| **`quick-review`** | `PrebuiltQuickReviewWizard` | Explicit `templateId: "quick-review"` | Universal review and confirmation assistant preserving entered form values. |
+| **`income-stepper`** | `PrebuiltIncomeWizard` | `annualIncome`, `monthlyNetIncome` | 2-step earnings & employment verification assistant (`incomeVerificationType`, `employmentStatus`, `employerName`) with dark-surface `#0D1220` / `#F4F3FF` contrast and `htmlFor` label bindings. |
+| **`loan-details`** | `PrebuiltLoanWizard` | `loanAmount`, `loanPurpose` | Loan amount, term (`loanTermMonths`), and purpose assistant with dark-surface contrast and `htmlFor` label bindings. |
+| **`quick-review`** | `PrebuiltQuickReviewWizard` | Explicit `templateId: "quick-review"` | Universal review and confirmation assistant displaying the active `activeField` pill while preserving entered form values. |
 
 ### React Hook Integration (`useGenerationFallback.js`)
 - Wraps `GenerationFallbackManager` for React components in [`frontend/src/fallback/useGenerationFallback.js`](../frontend/src/fallback/useGenerationFallback.js).
@@ -29,5 +29,5 @@ When cognitive friction crosses the trigger threshold (`70` pts), `GenerationFal
 - Automatically calls `handleConnectionFailure` if `isGenerating` is active when `isConnected` drops to `false` or `wsStatus` becomes `"disconnected"` or `"error"`, and cleans up active timers on unmount.
 
 ### Dynamic Registration & Graceful Revert
-- External modules (such as Pavilson's validator/template bundle) can register additional templates via `registerFallbackTemplate(templateId, component)`.
-- Passing `"none"`, `"unavailable"`, or an unmapped `(templateId, activeField)` combination causes `getFallbackTemplate` to return `null`, prompting `GenerationFallbackManager` to invoke `onRestoreOriginal` and cleanly restore the 21-field form.
+- External modules (such as Pavilson's validator/template bundle) can register additional templates via `registerFallbackTemplate(templateId, component)`, which validates that `templateId` is a non-empty string and `component` is a function (returning `true` on success or `false` if invalid).
+- `getFallbackTemplate(templateId, activeField)` trims whitespace on both arguments; passing `"none"`, `"unavailable"`, or an unmapped `(templateId, activeField)` combination causes it to return `null`, prompting `GenerationFallbackManager` to invoke `onRestoreOriginal` and cleanly restore the 21-field form.

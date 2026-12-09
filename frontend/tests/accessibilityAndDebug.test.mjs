@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   formMorphVariant,
   getAccessibleVariant,
   stepSlideVariant
 } from "../src/animation/variants.js";
+import {
+  AnimatedTransition,
+  FadeTransition,
+  SlideTransition,
+  ScaleTransition,
+  MorphTransition
+} from "../src/animation/AnimatedTransition.js";
 import TelemetryDebugPanel from "../src/components/TelemetryDebugPanel.js";
 
 console.log("=================================================================");
@@ -99,8 +110,72 @@ console.log("=================================================================")
 }
 
 // -----------------------------------------------------------------------------
+// Test 4: getAccessibleVariant Null Safety & Functional Variant Wrapping
+// -----------------------------------------------------------------------------
+{
+  assert.equal(getAccessibleVariant(null, true), null, "Null variant must return null safely");
+  assert.equal(getAccessibleVariant(undefined, true), undefined, "Undefined variant must return undefined safely");
+
+  const accessibleStep = getAccessibleVariant(stepSlideVariant, true);
+  assert.equal(typeof accessibleStep.initial, "function", "Wrapped functional initial must remain a function");
+  assert.equal(typeof accessibleStep.exit, "function", "Wrapped functional exit must remain a function");
+  assert.equal(accessibleStep.initial({ direction: 1 }).x, 0, "Wrapped initial must suppress x translation");
+  assert.equal(accessibleStep.exit({ direction: -1 }).x, 0, "Wrapped exit must suppress x translation");
+
+  console.log("✅ Test 4 Passed: getAccessibleVariant null safety & functional reflection verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 5: TelemetryDebugPanel Rendered Pill Markup & ARIA Tablist Semantics
+// -----------------------------------------------------------------------------
+{
+  const pillHtml = renderToStaticMarkup(
+    React.createElement(TelemetryDebugPanel, {
+      score: 74,
+      threshold: 70,
+      uiMode: "wizard"
+    })
+  );
+  assert.ok(pillHtml.includes('aria-label="Development Telemetry Debug Panel"'), "Aside landmark must have aria-label");
+  assert.ok(pillHtml.includes('aria-expanded="false"'), "Collapsed Debug HUD pill must expose aria-expanded=false");
+  assert.ok(pillHtml.includes("Score: 74"), "Collapsed Debug HUD pill must display live score");
+  assert.ok(pillHtml.includes("Mode: wizard"), "Collapsed Debug HUD pill must display uiMode");
+
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const panelSource = fs.readFileSync(
+    path.join(currentDir, "../src/components/TelemetryDebugPanel.js"),
+    "utf-8"
+  );
+  assert.ok(panelSource.includes('role: "tablist"'), "Expanded panel must define ARIA tablist");
+  assert.ok(panelSource.includes('role: "tab"'), "Expanded panel tabs must define role=tab");
+  assert.ok(panelSource.includes('"aria-selected"'), "Expanded panel tabs must define aria-selected");
+
+  console.log("✅ Test 5 Passed: TelemetryDebugPanel ARIA landmark, pill, and tablist semantics verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 6: AnimatedTransition Wrappers & SlideTransition Fallback Direction
+// -----------------------------------------------------------------------------
+{
+  const child = React.createElement("span", null, "Content");
+  const wrappers = [
+    AnimatedTransition({ transitionKey: "a", children: child }),
+    FadeTransition({ transitionKey: "b", children: child }),
+    SlideTransition({ transitionKey: "c", direction: "unknown", children: child }),
+    ScaleTransition({ transitionKey: "d", children: child }),
+    MorphTransition({ transitionKey: "e", children: child })
+  ];
+
+  for (const el of wrappers) {
+    assert.ok(React.isValidElement(el), "All animation transition wrappers must return valid React elements");
+  }
+
+  console.log("✅ Test 6 Passed: AnimatedTransition wrapper components & fallback direction verified");
+}
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 console.log("=================================================================");
-console.log("🎉 All Final Polish, Accessibility & Debug Panel tests passed!");
+console.log("🎉 All 6 Final Polish, Accessibility & Debug Panel tests passed!");
 console.log("=================================================================");

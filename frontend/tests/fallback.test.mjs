@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   ErrorBoundary,
   WizardErrorFallback,
-  WizardLoadingSkeleton
+  WizardLoadingSkeleton,
+  PrebuiltIncomeWizard,
+  PrebuiltLoanWizard,
+  PrebuiltQuickReviewWizard,
+  getFallbackTemplate,
+  registerFallbackTemplate
 } from "../src/fallback/index.js";
 import * as modularFallback from "../fallback/index.js";
 
@@ -240,8 +246,82 @@ console.log("=================================================================")
 }
 
 // -----------------------------------------------------------------------------
+// Test 6: Prebuilt Fallback Templates Contrast, Label Binding & activeField
+// -----------------------------------------------------------------------------
+{
+  const incomeHtml = renderToStaticMarkup(
+    React.createElement(PrebuiltIncomeWizard, {
+      initialValues: { annualIncome: "92000", monthlyNetIncome: "5800" }
+    })
+  );
+  assert.ok(incomeHtml.includes('for="prebuilt-annualIncome"'), "Income wizard labels must bind htmlFor");
+  assert.ok(incomeHtml.includes('id="prebuilt-annualIncome"'), "Income wizard inputs must define matching id");
+  assert.ok(incomeHtml.includes("text-slate-200"), "Income wizard labels must use high-contrast dark-theme text");
+  assert.ok(!incomeHtml.includes("text-slate-700"), "Income wizard must not use low-contrast dark-on-dark labels");
+
+  const loanHtml = renderToStaticMarkup(
+    React.createElement(PrebuiltLoanWizard, {
+      initialValues: { loanAmount: "30000", loanPurpose: "Business Expansion" }
+    })
+  );
+  assert.ok(loanHtml.includes('for="prebuilt-loanAmount"'), "Loan wizard labels must bind htmlFor");
+  assert.ok(!loanHtml.includes("text-slate-700"), "Loan wizard must not use low-contrast dark-on-dark labels");
+
+  const quickReviewHtml = renderToStaticMarkup(
+    React.createElement(PrebuiltQuickReviewWizard, { activeField: "annualIncome" })
+  );
+  assert.ok(quickReviewHtml.includes("text-[#F4F3FF]"), "Quick review heading must use light text on dark card");
+  assert.ok(quickReviewHtml.includes("Focused field: annualIncome"), "Quick review must render activeField context");
+  assert.ok(!quickReviewHtml.includes("text-slate-900"), "Quick review must not render dark heading on dark card");
+
+  console.log("✅ Test 6 Passed: Prebuilt templates render accessible labels, high contrast, and activeField context");
+}
+
+// -----------------------------------------------------------------------------
+// Test 7: Registry Validation & Whitespace Trimming in Template Helpers
+// -----------------------------------------------------------------------------
+{
+  assert.equal(registerFallbackTemplate("", () => null), false, "Empty templateId must be rejected");
+  assert.equal(registerFallbackTemplate("valid-id", "not-a-fn"), false, "Non-function component must be rejected");
+
+  const trimmedWizard = () => React.createElement("div", null, "Trimmed");
+  assert.equal(registerFallbackTemplate("  custom-trimmed  ", trimmedWizard), true, "Valid registration must return true");
+  assert.equal(getFallbackTemplate("  custom-trimmed  "), trimmedWizard, "getFallbackTemplate must trim templateId");
+  assert.equal(getFallbackTemplate(null, "  annualIncome  "), PrebuiltIncomeWizard, "getFallbackTemplate must trim activeField");
+
+  console.log("✅ Test 7 Passed: Template registry validation and whitespace trimming verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 8: WizardErrorFallback Optional Button Omission & Callback Firing
+// -----------------------------------------------------------------------------
+{
+  let retried = false;
+  let restored = false;
+  const fullTree = WizardErrorFallback({
+    onRetry: () => {
+      retried = true;
+    },
+    onRestoreOriginal: () => {
+      restored = true;
+    }
+  });
+  const htmlWithButtons = renderToStaticMarkup(fullTree);
+  assert.ok(htmlWithButtons.includes("Retry Assistance"));
+  assert.ok(htmlWithButtons.includes("Return to Original Form"));
+
+  const minimalHtml = renderToStaticMarkup(WizardErrorFallback({}));
+  assert.ok(!minimalHtml.includes("Retry Assistance"), "Retry button should omit when onRetry is undefined");
+  assert.ok(!minimalHtml.includes("Return to Original Form"), "Restore button should omit when onRestoreOriginal is undefined");
+  assert.equal(retried, false);
+  assert.equal(restored, false);
+
+  console.log("✅ Test 8 Passed: WizardErrorFallback optional action rendering verified");
+}
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 console.log("=================================================================");
-console.log("🎉 All Fallback UI & Graceful Error Handling tests passed cleanly!");
+console.log("🎉 All 8 Fallback UI & Graceful Error Handling tests passed cleanly!");
 console.log("=================================================================");

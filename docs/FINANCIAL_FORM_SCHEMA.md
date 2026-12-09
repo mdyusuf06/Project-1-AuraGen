@@ -44,5 +44,5 @@
 
 - `ALL_FORM_FIELDS`: Flattened list of all 21 field descriptors tagged with their parent `section` ID.
 - `createInitialFormValues()`: Generates a clean 21-key map initialized to empty strings `""`.
-- `validateField(name, rawValue, allValues)`: Runs per-field validation and cross-field rules (such as conditional `employerName`/`jobTitle` checks and `monthlyNetIncome` vs `annualIncome` bounds).
-- `validateAllFields(values)`: Validates all 21 fields and returns `{ isValid, errors }`.
+- `validateField(name, rawValue, allValues)`: Runs per-field validation and cross-field rules (such as conditional `employerName`/`jobTitle` checks, `monthlyNetIncome` vs `annualIncome` bounds, `Number.isFinite` checks rejecting `Infinity`, and strict `YYYY-MM-DD` calendar date verification preventing invalid rollovers like `2000-02-30`).
+- `validateAllFields(values = {})`: Validates all 21 fields (safely normalizing `null` or non-object inputs) and returns `{ isValid, errors }`.

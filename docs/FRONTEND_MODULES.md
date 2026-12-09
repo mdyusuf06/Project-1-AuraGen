@@ -232,19 +232,19 @@ AuraGen employs a futuristic, high-contrast dark SaaS aesthetic:
 
 ## 7. Automated Test Matrix & Verification Coverage
 
-The frontend verification suite comprises **54 passing tests across 7 test suites** (plus 8 backend tests, totaling 62 tests):
+The frontend verification suite comprises **64 passing tests across 7 test suites** (plus 8 backend tests, totaling 72 tests):
 
 | Test Suite File | Test Count | Key Invariants Verified |
 | :--- | :--- | :--- |
 | `tests/telemetry.test.mjs` | **18** | Calibrated weights sum to 100, metric normalization bounds $[0, 100]$, `NaN`/malformed weight & `alpha` sanitization, score clamping, confused vs calm simulator distinction ($\Delta \ge 50\text{ pts}$), simulator `getStats()`, RFC-4180 CSV export, minimum activity gate, 60s cooldown suppression, WebSocket payload schema validation. |
 | `tests/animation.test.mjs` | **6** | Spring transition physics, fade in/out variants, scale down variant (`scale: 0.94`), directional slide offsets ($+36\text{px} / -36\text{px}$), form morph and overlay variants, AnimatePresence wrapper re-exports. |
 | `tests/morphAnimation.test.mjs` | **6** | 350ms form exit duration (within 300–400ms spec), wizard spring slide entrance, overlay animation parameters, direction-aware step navigation, `prefers-reduced-motion` translation suppression, input preservation across steps. |
-| `tests/fallback.test.mjs` | **5** | Shimmer loading skeleton wave rendering, ErrorBoundary exception catching, suppression of internal error stack traces, retry action verification, template fallback resolution. |
+| `tests/fallback.test.mjs` | **8** | Shimmer loading skeleton wave rendering, ErrorBoundary exception catching, suppression of internal error stack traces, retry action verification, dark-theme prebuilt template contrast & `htmlFor` labels, `registerFallbackTemplate` validation. |
 | `tests/fallbackTimeout.test.mjs` | **12** | 4,000ms generation timeout constant, invalid `timeoutMs` constructor fallback, prebuilt template resolution, timeout fallback trigger, timer cancellation upon successful generation, late component suppression post-fallback, `validation_failed` & `fallback` directive handling, connection drop fallback, clean timer disposal. |
-| `tests/formRevert.test.mjs` | **4** | Full round-trip preservation of all 21 form fields upon revert, multiple back-and-forth switches without value regression, `revertMorphVariant` spring parameters, `{ type: "revert" }` protocol dispatch. |
-| `tests/accessibilityAndDebug.test.mjs` | **3** | `prefers-reduced-motion` variant transformation, ARIA transition announcement string generation, `TelemetryDebugPanel` semantic rendering and prop propagation. |
+| `tests/formRevert.test.mjs` | **8** | Full round-trip preservation of all 21 form fields upon revert, multiple back-and-forth switches without value regression, `revertMorphVariant` spring parameters, `{ type: "revert" }` protocol dispatch, schema completeness, `Infinity`/calendar rollover rejection, conditional employment rules, `validateAllFields(null)` resilience. |
+| `tests/accessibilityAndDebug.test.mjs` | **6** | `prefers-reduced-motion` variant transformation, null-safe `getAccessibleVariant`, ARIA transition announcement string generation, `TelemetryDebugPanel` semantic rendering, ARIA `tablist`/`tab` semantics, `AnimatedTransition` wrappers. |
 | **Backend Integration Suite** | **8** | HTTP `/health` 200 OK, WebSocket handshake, schema & optional metric validation, low-score logging, threshold breach code generation, cooldown suppression, `revert` acknowledgement. |
-| **Total Automated Tests** | **62** | **100% Passing Status (54 Frontend + 8 Backend)** |
+| **Total Automated Tests** | **72** | **100% Passing Status (64 Frontend + 8 Backend)** |
 
 ---
 

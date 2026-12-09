@@ -7,9 +7,10 @@
 
 ## 1. Overview & Toggle Controls
 
-`TelemetryDebugPanel` renders a non-intrusive floating pill (`Debug HUD`) fixed in the bottom-right corner (`fixed bottom-4 right-4 z-50 print:hidden`) showing live `Score` and `Mode`.
+`TelemetryDebugPanel` renders a non-intrusive floating pill (`Debug HUD`) fixed in the bottom-right corner (`fixed bottom-4 right-4 z-50 print:hidden`) showing live `Score` and `Mode`, with `aria-expanded="false"` and an accessible `aria-label`.
 - **Open Panel:** Click the floating `Debug HUD` pill button.
-- **Close Panel:** Click the header close button or press **`Escape`** while expanded.
+- **Switch Tabs:** Navigate between `Telemetry & Mode`, `Generation & Cache`, and `Fallback Health` tabs via an ARIA `role="tablist"` bar (`role="tab"`, `aria-selected`).
+- **Close Panel:** Click the header close button (`aria-label="Close debug panel"`) or press **`Escape`** while expanded.
 
 ## 2. Props & Displayed Diagnostic Telemetry
 

@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { createInitialFormValues } from "../src/data/financialFormSchema.js";
+import {
+  ALL_FORM_FIELDS,
+  FINANCIAL_FORM_SECTIONS,
+  createInitialFormValues,
+  validateField,
+  validateAllFields
+} from "../src/data/financialFormSchema.js";
 import { revertMorphVariant, springTransition } from "../src/animation/variants.js";
 
 console.log("=================================================================");
@@ -206,8 +212,81 @@ console.log("=================================================================")
 }
 
 // -----------------------------------------------------------------------------
+// Test 5: 21-Field Schema Completeness & Initial State Integrity
+// -----------------------------------------------------------------------------
+{
+  assert.equal(FINANCIAL_FORM_SECTIONS.length, 5, "Schema must organize fields across 5 sections");
+  assert.equal(ALL_FORM_FIELDS.length, 21, "Schema must define all 21 financial disclosure fields");
+
+  const initial = createInitialFormValues();
+  assert.equal(Object.keys(initial).length, 21, "Initial form state must contain all 21 keys");
+  for (const field of ALL_FORM_FIELDS) {
+    assert.equal(initial[field.name], "", `Field ${field.name} must initialize to empty string`);
+  }
+
+  console.log("✅ Test 5 Passed: 21-field schema structure & initial value map verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 6: Numeric Infinity Rejection, Date Rollover & Cross-Field Bounds
+// -----------------------------------------------------------------------------
+{
+  assert.ok(validateField("annualIncome", "Infinity"), "Infinity must fail annualIncome validation");
+  assert.ok(validateField("monthlyDebtService", "Infinity"), "Infinity must fail numeric field validation");
+  assert.ok(validateField("dateOfBirth", "2000-02-30"), "Impossible calendar date 2000-02-30 must be rejected");
+  assert.equal(validateField("dateOfBirth", "1995-05-15"), null, "Valid adult ISO birth date must pass");
+  assert.ok(validateField("email", "invalid-email"), "Malformed email must fail validation");
+  assert.ok(
+    validateField("monthlyNetIncome", "15000", { annualIncome: "100000" }),
+    "Annualized net income > 105% of gross annual income must fail validation"
+  );
+
+  console.log("✅ Test 6 Passed: Infinity rejection, calendar rollover guard, and cross-field rules verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 7: Conditional Employment Field Validation Rules
+// -----------------------------------------------------------------------------
+{
+  assert.ok(
+    validateField("employerName", "", { employmentStatus: "full_time" }),
+    "employerName must be required when employmentStatus is full_time"
+  );
+  assert.ok(
+    validateField("jobTitle", "", { employmentStatus: "self_employed" }),
+    "jobTitle must be required when employmentStatus is self_employed"
+  );
+  assert.equal(
+    validateField("employerName", "", { employmentStatus: "retired" }),
+    null,
+    "employerName must be optional when employmentStatus is retired"
+  );
+  assert.equal(
+    validateField("jobTitle", "", { employmentStatus: "unemployed" }),
+    null,
+    "jobTitle must be optional when employmentStatus is unemployed"
+  );
+
+  console.log("✅ Test 7 Passed: Conditional employment validation rules verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 8: validateAllFields Null / Empty Input Resilience
+// -----------------------------------------------------------------------------
+{
+  const nullResult = validateAllFields(null);
+  assert.equal(nullResult.isValid, false, "Null input must report isValid: false without throwing");
+  assert.ok(Object.keys(nullResult.errors).length > 0, "Null input must report required field errors");
+
+  const emptyResult = validateAllFields();
+  assert.equal(emptyResult.isValid, false, "Undefined input must safely report validation errors");
+
+  console.log("✅ Test 8 Passed: validateAllFields null and undefined input resilience verified");
+}
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 console.log("=================================================================");
-console.log("🎉 All Form Revert & Bidirectional State Preservation tests passed!");
+console.log("🎉 All 8 Form Revert & Bidirectional State Preservation tests passed!");
 console.log("=================================================================");

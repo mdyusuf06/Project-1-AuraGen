@@ -71,6 +71,8 @@ export function TelemetryDebugPanel({
               whileTap: { scale: 0.96 },
               className:
                 "flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-950/90 text-white border border-slate-700/80 shadow-2xl backdrop-blur-md text-xs font-bold hover:border-indigo-500/80 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none transition-all",
+              "aria-expanded": false,
+              "aria-label": "Open AuraGen Telemetry and Fallback Debug Panel",
               title: "Open AuraGen Telemetry & Fallback Debug Panel"
             },
             React.createElement("span", {
@@ -155,6 +157,8 @@ export function TelemetryDebugPanel({
             React.createElement(
               "div",
               {
+                role: "tablist",
+                "aria-label": "Debug panel diagnostic sections",
                 className:
                   "flex border-b border-slate-800/80 bg-slate-900/60 text-[11px] font-bold"
               },
@@ -162,6 +166,8 @@ export function TelemetryDebugPanel({
                 "button",
                 {
                   type: "button",
+                  role: "tab",
+                  "aria-selected": activeTab === "overview",
                   onClick: () => setActiveTab("overview"),
                   className: `flex-1 py-2 text-center transition-colors border-b-2 ${
                     activeTab === "overview"
@@ -175,6 +181,8 @@ export function TelemetryDebugPanel({
                 "button",
                 {
                   type: "button",
+                  role: "tab",
+                  "aria-selected": activeTab === "timing",
                   onClick: () => setActiveTab("timing"),
                   className: `flex-1 py-2 text-center transition-colors border-b-2 ${
                     activeTab === "timing"
@@ -188,6 +196,8 @@ export function TelemetryDebugPanel({
                 "button",
                 {
                   type: "button",
+                  role: "tab",
+                  "aria-selected": activeTab === "fallback",
                   onClick: () => setActiveTab("fallback"),
                   className: `flex-1 py-2 text-center transition-colors border-b-2 ${
                     activeTab === "fallback"

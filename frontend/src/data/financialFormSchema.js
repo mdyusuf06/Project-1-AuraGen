@@ -294,9 +294,25 @@ export function validateField(name, rawValue, allValues = {}) {
     }
 
     case "dateOfBirth": {
-      const dob = new Date(value);
-      if (Number.isNaN(dob.getTime())) {
-        return "Please enter a valid date of birth.";
+      const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+      let dob;
+      if (isoMatch) {
+        const year = Number(isoMatch[1]);
+        const month = Number(isoMatch[2]);
+        const day = Number(isoMatch[3]);
+        dob = new Date(year, month - 1, day);
+        if (
+          dob.getFullYear() !== year ||
+          dob.getMonth() !== month - 1 ||
+          dob.getDate() !== day
+        ) {
+          return "Please enter a valid date of birth.";
+        }
+      } else {
+        dob = new Date(value);
+        if (Number.isNaN(dob.getTime())) {
+          return "Please enter a valid date of birth.";
+        }
       }
       const today = new Date();
       let age = today.getFullYear() - dob.getFullYear();
@@ -320,7 +336,7 @@ export function validateField(name, rawValue, allValues = {}) {
 
     case "annualIncome": {
       const num = Number(value);
-      if (Number.isNaN(num) || num <= 0) {
+      if (!Number.isFinite(num) || num <= 0) {
         return "Gross Annual Income must be greater than $0.";
       }
       break;
@@ -328,11 +344,11 @@ export function validateField(name, rawValue, allValues = {}) {
 
     case "monthlyNetIncome": {
       const num = Number(value);
-      if (Number.isNaN(num) || num < 0) {
+      if (!Number.isFinite(num) || num < 0) {
         return "Monthly Net Pay cannot be negative.";
       }
       const grossAnnual = Number(allValues.annualIncome);
-      if (!Number.isNaN(grossAnnual) && grossAnnual > 0 && num * 12 > grossAnnual * 1.05) {
+      if (Number.isFinite(grossAnnual) && grossAnnual > 0 && num * 12 > grossAnnual * 1.05) {
         return "Annualized net income cannot exceed gross annual income.";
       }
       break;
@@ -340,7 +356,7 @@ export function validateField(name, rawValue, allValues = {}) {
 
     case "yearsAtEmployer": {
       const num = Number(value);
-      if (Number.isNaN(num) || num < 0 || num > 70) {
+      if (!Number.isFinite(num) || num < 0 || num > 70) {
         return "Tenure must be between 0 and 70 years.";
       }
       break;
@@ -349,7 +365,7 @@ export function validateField(name, rawValue, allValues = {}) {
     default:
       if (fieldDef.type === "number") {
         const num = Number(value);
-        if (Number.isNaN(num)) {
+        if (!Number.isFinite(num)) {
           return `${fieldDef.label} must be a valid number.`;
         }
         if (fieldDef.min !== undefined && num < fieldDef.min) {
@@ -369,10 +385,11 @@ export function validateField(name, rawValue, allValues = {}) {
  * Validates the entire 21-field form.
  * Returns { isValid: boolean, errors: Record<string, string> }
  */
-export function validateAllFields(values) {
+export function validateAllFields(values = {}) {
+  const safeValues = values && typeof values === "object" ? values : {};
   const errors = {};
   for (const field of ALL_FORM_FIELDS) {
-    const err = validateField(field.name, values[field.name], values);
+    const err = validateField(field.name, safeValues[field.name], safeValues);
     if (err) {
       errors[field.name] = err;
     }
