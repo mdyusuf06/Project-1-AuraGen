@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   originalFormMorphVariant,
   wizardMorphVariant,
   simplifyingOverlayVariant,
+  overlayVariant,
   stepSlideVariant,
-  springTransition
+  springTransition,
+  staggerContainer,
+  staggerItem,
+  getAccessibleVariant
 } from "../src/animation/variants.js";
 
 console.log("=================================================================");
@@ -160,6 +167,52 @@ console.log("=================================================================")
   console.log("✅ Test 6 Passed: Full input preservation across bidirectional step navigation validated");
 }
 
+// -----------------------------------------------------------------------------
+// Test 7: SimplifyingOverlay Dialog ARIA Semantics & ActiveField Safety
+// -----------------------------------------------------------------------------
+{
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const overlaySource = fs.readFileSync(
+    path.join(currentDir, "../src/components/SimplifyingOverlay.jsx"),
+    "utf-8"
+  );
+  assert.ok(overlaySource.includes('role="dialog"'), "Overlay must expose role=dialog");
+  assert.ok(overlaySource.includes('aria-modal="true"'), "Overlay must expose aria-modal=true");
+  assert.ok(overlaySource.includes('aria-labelledby="simplifying-overlay-title"'), "Overlay must link heading via aria-labelledby");
+  assert.ok(overlaySource.includes('typeof activeField === "string"'), "Overlay must guard non-string activeField");
+
+  console.log("✅ Test 7 Passed: SimplifyingOverlay ARIA dialog semantics & activeField guard verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 8: ConversationalWizard Step 1 Positive Income & ActiveField Guard
+// -----------------------------------------------------------------------------
+{
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const wizardSource = fs.readFileSync(
+    path.join(currentDir, "../src/components/ConversationalWizard.jsx"),
+    "utf-8"
+  );
+  assert.ok(wizardSource.includes("incomeNum <= 0"), "Wizard Step 1 must reject zero or negative annualIncome");
+  assert.ok(wizardSource.includes('typeof activeField === "string"'), "Wizard must guard non-string activeField");
+  assert.ok(wizardSource.includes('aria-label="Return to complete 21-field application"'), "Revert button must expose descriptive aria-label");
+
+  console.log("✅ Test 8 Passed: ConversationalWizard positive income check & accessibility guards verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 9: Overlay Alias, Stagger Variants & Reduced-Motion Adaptation
+// -----------------------------------------------------------------------------
+{
+  assert.equal(overlayVariant, simplifyingOverlayVariant, "overlayVariant must alias simplifyingOverlayVariant");
+  assert.ok(staggerContainer.animate.transition.staggerChildren > 0, "staggerContainer must stagger child reveals");
+  const reducedItem = getAccessibleVariant(staggerItem, true);
+  assert.equal(reducedItem.initial.y, 0, "Reduced motion staggerItem must suppress vertical offset");
+  assert.equal(reducedItem.animate.y, 0, "Reduced motion staggerItem animate y must be 0");
+
+  console.log("✅ Test 9 Passed: Overlay alias, stagger variants & reduced-motion suppression verified");
+}
+
 console.log("\n=================================================================");
-console.log("🎉 All 6 Morphing & Wizard Step Navigation Tests Passed!");
+console.log("🎉 All 9 Morphing & Wizard Step Navigation Tests Passed!");
 console.log("=================================================================");

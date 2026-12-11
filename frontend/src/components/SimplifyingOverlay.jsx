@@ -9,12 +9,18 @@ import { simplifyingOverlayVariant } from "../animation/variants.js";
  * "Simplifying this for you..."
  */
 export default function SimplifyingOverlay({ activeField = "annualIncome", onDismiss }) {
-  const formattedField = activeField
-    ? activeField.replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase())
-    : "Your Input";
+  const formattedField =
+    typeof activeField === "string" && activeField.trim().length > 0
+      ? activeField.trim().replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase())
+      : "Your Input";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md transition-all">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="simplifying-overlay-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md transition-all"
+    >
       <motion.div
         variants={simplifyingOverlayVariant}
         initial="initial"
@@ -39,7 +45,7 @@ export default function SimplifyingOverlay({ activeField = "annualIncome", onDis
             <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping" />
             AuraGen detected interaction difficulty.
           </span>
-          <h3 className="relative text-2xl font-black tracking-tight text-white">
+          <h3 id="simplifying-overlay-title" className="relative text-2xl font-black tracking-tight text-white">
             Simplifying your experience...
           </h3>
         </div>

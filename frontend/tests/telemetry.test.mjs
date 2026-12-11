@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   computeCognitiveLoadScore,
   normalizeTelemetryMetrics,
@@ -563,6 +566,70 @@ console.log("=================================================================")
   console.log("✅ Test 18 Passed: Simulator getStats() telemetry summary & idempotent stop verified");
 }
 
+// -----------------------------------------------------------------------------
+// Test 19: CognitiveScoreGauge NaN Safety, Meter ARIA & Unified Badge Checks
+// -----------------------------------------------------------------------------
+{
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const gaugeSource = fs.readFileSync(
+    path.join(currentDir, "../src/components/CognitiveScoreGauge.jsx"),
+    "utf-8"
+  );
+  assert.ok(gaugeSource.includes("Number.isFinite(Number(score))"), "Gauge must guard against NaN scores");
+  assert.ok(gaugeSource.includes("Number.isFinite(Number(threshold))"), "Gauge must guard against NaN thresholds");
+  assert.ok(gaugeSource.includes('role="meter"'), "Gauge must expose ARIA role=meter");
+  assert.ok(gaugeSource.includes("aria-valuenow={clampedScore}"), "Gauge must expose aria-valuenow");
+  assert.ok(!gaugeSource.includes("const isNormal ="), "Dead isNormal variable should be removed");
+
+  console.log("✅ Test 19 Passed: CognitiveScoreGauge NaN clamping & meter ARIA semantics verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 20: TelemetryAnalyticsChart NaN Sanitization, Threshold Pill & SVG ARIA
+// -----------------------------------------------------------------------------
+{
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const chartSource = fs.readFileSync(
+    path.join(currentDir, "../src/components/TelemetryAnalyticsChart.jsx"),
+    "utf-8"
+  );
+  assert.ok(chartSource.includes("Array.isArray(telemetryHistory)"), "Chart must guard non-array history");
+  assert.ok(chartSource.includes("Number.isFinite(rawVal)"), "Chart must sanitize non-finite point scores");
+  assert.ok(!chartSource.includes("telemetry telemetry"), "Repeated word typo must remain fixed");
+  assert.ok(chartSource.includes("Friction Zone (≥{safeThreshold})"), "Friction zone badge must reflect dynamic threshold");
+  assert.ok(chartSource.includes('role="img"'), "Chart SVG must define role=img for accessibility");
+
+  console.log("✅ Test 20 Passed: TelemetryAnalyticsChart sanitization, copy & SVG accessibility verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 21: CSV Export Null History & Nested Metrics Fallback
+// -----------------------------------------------------------------------------
+{
+  const emptyCsv = generateTelemetryReportCSV(null);
+  assert.ok(emptyCsv.startsWith("Timestamp,TimeSeconds,CognitiveLoadScore"), "Null history must return header row cleanly");
+  assert.equal(emptyCsv.trim().split("\n").length, 1, "Null history must emit only header line");
+
+  const nestedCsv = generateTelemetryReportCSV([
+    {
+      timestamp: "2026-12-11T10:00:00.000Z",
+      timeSeconds: 4,
+      cognitiveLoadScore: 55,
+      metrics: {
+        velocityVariance: 42000,
+        hesitationMs: 2100,
+        rageClicks: 1,
+        clickErrorRate: 0.1,
+        directionChanges: 4
+      },
+      mode: "normal"
+    }
+  ]);
+  assert.ok(nestedCsv.includes("42000,2100,1,0.1,4,normal"), "CSV exporter must resolve nested metrics fields");
+
+  console.log("✅ Test 21 Passed: CSV export null history safety & nested metrics fallback verified");
+}
+
 console.log("\n=================================================================");
-console.log("🎉 All 18 Unit Tests Passed Successfully!");
+console.log("🎉 All 21 Unit Tests Passed Successfully!");
 console.log("=================================================================");

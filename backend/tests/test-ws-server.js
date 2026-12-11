@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { WebSocket } from "ws";
 import { createAuraGenServer } from "../src/server.js";
 import { validateTelemetryMessage } from "../src/validators/telemetryValidator.js";
+import { generateComponent } from "../src/services/codeGenService.js";
+import { generateComponentStub } from "../src/services/codeGenStub.js";
 
 async function runBackendTests() {
   console.log("=================================================================");
@@ -184,6 +186,36 @@ async function runBackendTests() {
     assert.equal(invalidOptionals.valid, false, "Negative optional metrics or clickErrorRate > 1 must fail");
     assert.ok(invalidOptionals.errors.length >= 3, "Should report all three metric validation errors");
     console.log("✅ Test 8 Passed: validateTelemetryMessage preserves optional metrics and rejects out-of-bounds values");
+
+    // 8. Test generateComponentStub identifier, score & userInput sanitization
+    const sanitizedCode = await generateComponentStub({
+      activeField: "123---",
+      formFields: [],
+      userInput: ["not-an-object"],
+      score: 999
+    });
+    assert.ok(sanitizedCode.includes("annualIncome: initialValues.annualIncome"), "Invalid activeField must fall back to annualIncome identifier");
+    assert.ok(sanitizedCode.includes("Score: 100"), "Out-of-range score must clamp cleanly to 100");
+    assert.ok(sanitizedCode.includes("initialValues = {}"), "Non-plain userInput array must normalize to {}");
+    console.log("✅ Test 9 Passed: generateComponentStub sanitizes identifiers, scores, and userInput");
+
+    // 9. Test generateComponent default 21-field schema fallback
+    const serviceCode = await generateComponent({
+      activeField: "loanAmount",
+      formFields: [],
+      userInput: { loanAmount: "45000" },
+      score: NaN
+    });
+    assert.ok(serviceCode.includes("Original fields tracked: 21"), "Empty formFields must fall back to 21 DEFAULT_FORM_FIELDS");
+    assert.ok(serviceCode.includes("Score: 75"), "NaN score must default cleanly to 75");
+    console.log("✅ Test 10 Passed: generateComponent defaults to 21-field schema and safe score");
+
+    // 10. Test HTTP 404 handling for unknown endpoints
+    const notFoundRes = await fetch(`http://localhost:${port}/unknown-endpoint`);
+    assert.equal(notFoundRes.status, 404, "Unknown route must return HTTP 404");
+    const notFoundJson = await notFoundRes.json();
+    assert.ok(notFoundJson.error, "404 response must include structured error JSON");
+    console.log("✅ Test 11 Passed: HTTP unknown route returned structured 404 JSON");
 
     ws.close();
   } finally {

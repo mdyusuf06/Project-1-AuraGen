@@ -26,10 +26,15 @@ export default function CognitiveScoreGauge({
   cooldownActive = false,
   cooldownRemaining = 0
 }) {
-  const clampedScore = Math.max(0, Math.min(100, Math.round(score)));
-  const isHigh = clampedScore >= threshold;
+  const safeScore = Number.isFinite(Number(score)) ? Number(score) : 0;
+  const safeRawScore = Number.isFinite(Number(rawScore)) ? Math.round(Number(rawScore)) : 0;
+  const safeThreshold = Number.isFinite(Number(threshold))
+    ? Math.max(0, Math.min(100, Number(threshold)))
+    : 70;
+
+  const clampedScore = Math.max(0, Math.min(100, Math.round(safeScore)));
+  const isHigh = clampedScore >= safeThreshold;
   const isElevated = !isHigh && clampedScore >= 50;
-  const isNormal = clampedScore < 50;
 
   // Geometry for 160x160 circular gauge (radius = 60, circumference = 2 * PI * 60 = 376.99)
   const radius = 60;
@@ -38,7 +43,7 @@ export default function CognitiveScoreGauge({
 
   // Radial position for threshold marker tick on circle
   // Angle: 0% at -90deg (top), 100% at 270deg
-  const thresholdAngleDeg = (threshold / 100) * 360 - 90;
+  const thresholdAngleDeg = (safeThreshold / 100) * 360 - 90;
   const thresholdRad = (thresholdAngleDeg * Math.PI) / 180;
   const thresholdX = 80 + radius * Math.cos(thresholdRad);
   const thresholdY = 80 + radius * Math.sin(thresholdRad);
@@ -106,13 +111,20 @@ export default function CognitiveScoreGauge({
           </span>
         ) : (
           <span className="text-[10px] font-semibold text-slate-400">
-            Threshold: <strong className="text-indigo-300 font-bold">{threshold}</strong>
+            Threshold: <strong className="text-indigo-300 font-bold">{safeThreshold}</strong>
           </span>
         )}
       </div>
 
       {/* Circular Progress Gauge */}
-      <div className="relative w-44 h-44 sm:w-48 sm:h-48 my-1 flex items-center justify-center">
+      <div
+        role="meter"
+        aria-valuenow={clampedScore}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`Cognitive Load Score: ${clampedScore} out of 100 (${statusInfo.label})`}
+        className="relative w-44 h-44 sm:w-48 sm:h-48 my-1 flex items-center justify-center"
+      >
         <svg
           viewBox="0 0 160 160"
           className="w-full h-full transform -rotate-90"
@@ -213,16 +225,18 @@ export default function CognitiveScoreGauge({
           </div>
 
           <span className="text-[10px] text-slate-400 mt-0.5">
-            Raw: <strong className="text-slate-300">{rawScore}</strong>
+            Raw: <strong className="text-slate-300">{safeRawScore}</strong>
           </span>
         </div>
       </div>
 
       {/* Bottom Status Badge & Description */}
       <div className="relative w-full text-center mt-2">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border mb-1">
+        <div
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border mb-1 ${statusInfo.badge}`}
+        >
           <span className={`w-2 h-2 rounded-full ${statusInfo.dotColor}`} />
-          <span className={statusInfo.badge}>{statusInfo.label}</span>
+          <span>{statusInfo.label}</span>
         </div>
         <p className="text-[11px] text-slate-400 leading-tight px-2 max-w-[240px] mx-auto">
           {statusInfo.description}

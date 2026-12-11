@@ -1,8 +1,19 @@
 import "dotenv/config";
 
-export const WS_PORT = Number(process.env.WS_PORT || 8080);
-export const COGNITIVE_LOAD_THRESHOLD = Number(process.env.COGNITIVE_LOAD_THRESHOLD || 70);
-export const GENERATION_COOLDOWN_MS = Number(process.env.GENERATION_COOLDOWN_MS || 3000);
+function parseEnvNumber(raw, fallback, min = 0, max = Infinity) {
+  if (raw === undefined || raw === null || String(raw).trim() === "") {
+    return fallback;
+  }
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < min || num > max) {
+    return fallback;
+  }
+  return num;
+}
+
+export const WS_PORT = parseEnvNumber(process.env.WS_PORT, 8080, 0, 65535);
+export const COGNITIVE_LOAD_THRESHOLD = parseEnvNumber(process.env.COGNITIVE_LOAD_THRESHOLD, 70, 0, 100);
+export const GENERATION_COOLDOWN_MS = parseEnvNumber(process.env.GENERATION_COOLDOWN_MS, 3000, 0);
 export const USE_TEAMMATE_CODEGEN = process.env.USE_TEAMMATE_CODEGEN === "true";
 
 /**

@@ -67,9 +67,10 @@ export default function ConversationalWizard({
   });
   const [submitted, setSubmitted] = useState(false);
 
-  const formattedField = activeField
-    ? activeField.replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase())
-    : "Income Details";
+  const formattedField =
+    typeof activeField === "string" && activeField.trim().length > 0
+      ? activeField.trim().replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase())
+      : "Income Details";
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -83,8 +84,13 @@ export default function ConversationalWizard({
     if (e) e.preventDefault();
 
     if (currentStep === 1) {
-      if (!wizardValues.annualIncome) {
-        setValidationError("Please enter your estimated annual gross income to continue.");
+      const incomeNum = Number(wizardValues.annualIncome);
+      if (
+        !String(wizardValues.annualIncome ?? "").trim() ||
+        !Number.isFinite(incomeNum) ||
+        incomeNum <= 0
+      ) {
+        setValidationError("Please enter a valid annual gross income greater than $0 to continue.");
         return;
       }
       setValidationError("");
@@ -171,6 +177,7 @@ export default function ConversationalWizard({
           <button
             type="button"
             onClick={onRestoreOriginal}
+            aria-label="Return to complete 21-field application"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition-all hover:border-indigo-500/40 shadow-sm"
             title="Return to the complete 21-field application"
           >

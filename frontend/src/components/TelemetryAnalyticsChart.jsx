@@ -28,24 +28,30 @@ export default function TelemetryAnalyticsChart({
   const innerWidth = width - padding * 2;
   const innerHeight = height - padding * 2;
 
+  const safeThreshold = Number.isFinite(Number(threshold))
+    ? Math.max(0, Math.min(100, Number(threshold)))
+    : 70;
+  const safeHistory = Array.isArray(telemetryHistory) ? telemetryHistory : [];
+
   // Process history points into SVG coordinates
   const chartData = useMemo(() => {
-    if (!telemetryHistory || telemetryHistory.length === 0) {
+    if (safeHistory.length === 0) {
       return { path: "", area: "", points: [], triggers: [], thresholdY: 60 };
     }
 
-    const len = telemetryHistory.length;
-    const points = telemetryHistory.map((item, idx) => {
+    const len = safeHistory.length;
+    const points = safeHistory.map((item, idx) => {
       const x = padding + (idx / Math.max(1, len - 1)) * innerWidth;
-      const score = Math.max(0, Math.min(100, item.score ?? 0));
+      const rawVal = Number(item?.score ?? 0);
+      const score = Number.isFinite(rawVal) ? Math.max(0, Math.min(100, rawVal)) : 0;
       const y = padding + innerHeight - (score / 100) * innerHeight;
-      const isTrigger = Boolean(item.isTriggered || item.isThresholdReached || score >= threshold);
-      const isConfused = item.mode === "confused";
-      const isCalm = item.mode === "calm";
-      return { x, y, score, isTrigger, isConfused, isCalm, timeSeconds: item.timeSeconds };
+      const isTrigger = Boolean(item?.isTriggered || item?.isThresholdReached || score >= safeThreshold);
+      const isConfused = item?.mode === "confused";
+      const isCalm = item?.mode === "calm";
+      return { x, y, score, isTrigger, isConfused, isCalm, timeSeconds: item?.timeSeconds };
     });
 
-    const thresholdY = padding + innerHeight - (threshold / 100) * innerHeight;
+    const thresholdY = padding + innerHeight - (safeThreshold / 100) * innerHeight;
 
     const path = points.reduce((acc, pt, idx) => {
       return idx === 0 ? `M ${pt.x} ${pt.y}` : `${acc} L ${pt.x} ${pt.y}`;
@@ -59,23 +65,26 @@ export default function TelemetryAnalyticsChart({
     const triggers = points.filter((p) => p.isTrigger);
 
     return { path, area, points, triggers, thresholdY };
-  }, [telemetryHistory, threshold, innerWidth, innerHeight, padding, height, width]);
+  }, [safeHistory, safeThreshold, innerWidth, innerHeight, padding, height, width]);
 
   // Aggregate stats
   const stats = useMemo(() => {
     if (analyticsSummary) return analyticsSummary;
-    if (!telemetryHistory || telemetryHistory.length === 0) {
+    if (safeHistory.length === 0) {
       return { avgScore: 0, peakScore: 0, triggerCount: 0, totalSamples: 0 };
     }
-    const scores = telemetryHistory.map((h) => h.score ?? 0);
+    const scores = safeHistory.map((h) => {
+      const val = Number(h?.score ?? 0);
+      return Number.isFinite(val) ? Math.max(0, Math.min(100, val)) : 0;
+    });
     const sum = scores.reduce((a, b) => a + b, 0);
     return {
       avgScore: Math.round(sum / scores.length),
       peakScore: Math.max(...scores),
-      triggerCount: telemetryHistory.filter((h) => h.isThresholdReached || h.isTriggered).length,
-      totalSamples: telemetryHistory.length
+      triggerCount: safeHistory.filter((h) => h?.isThresholdReached || h?.isTriggered).length,
+      totalSamples: safeHistory.length
     };
-  }, [analyticsSummary, telemetryHistory]);
+  }, [analyticsSummary, safeHistory]);
 
   const latestPoint = chartData.points[chartData.points.length - 1] || null;
 
@@ -114,7 +123,7 @@ export default function TelemetryAnalyticsChart({
         </div>
         <div className="bg-slate-900/60 p-2 rounded-xl border border-slate-800">
           <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Peak</div>
-          <div className={`text-sm font-extrabold mt-0.5 ${stats.peakScore >= threshold ? "text-rose-400" : "text-amber-300"}`}>
+          <div className={`text-sm font-extrabold mt-0.5 ${stats.peakScore >= safeThreshold ? "text-rose-400" : "text-amber-300"}`}>
             {stats.peakScore} <span className="text-[9px] font-normal text-slate-400">pts</span>
           </div>
         </div>
@@ -132,6 +141,8 @@ export default function TelemetryAnalyticsChart({
       <div className="relative w-full h-[120px] my-1 overflow-hidden rounded-2xl bg-slate-950/70 border border-slate-800/80 p-1 flex items-center justify-center">
         {chartData.points.length > 1 ? (
           <svg
+            role="img"
+            aria-label={`Cognitive load score time-series chart with ${stats.totalSamples} samples`}
             viewBox={`0 0 ${width} ${height}`}
             className="w-full h-full overflow-visible"
             preserveAspectRatio="none"
@@ -211,7 +222,7 @@ export default function TelemetryAnalyticsChart({
           </svg>
         ) : (
           <div className="text-xs text-slate-500 italic">
-            Streaming rolling 60-second telemetry telemetry history...
+            Streaming rolling 60-second telemetry history...
           </div>
         )}
       </div>
@@ -221,7 +232,7 @@ export default function TelemetryAnalyticsChart({
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1.5 text-rose-400 font-semibold">
             <span className="w-2.5 h-0.5 bg-rose-400 inline-block" />
-            Threshold ({threshold})
+            Threshold ({safeThreshold})
           </span>
           <span className="flex items-center gap-1.5 text-cyan-300">
             <span className="w-2 h-2 rounded-full bg-cyan-400" />
@@ -234,7 +245,7 @@ export default function TelemetryAnalyticsChart({
             Calm Zone (&lt;50)
           </span>
           <span className="px-2 py-0.5 rounded-full bg-rose-950/50 text-rose-300 border border-rose-500/30">
-            Friction Zone (≥70)
+            Friction Zone (≥{safeThreshold})
           </span>
         </div>
       </div>

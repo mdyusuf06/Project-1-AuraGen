@@ -11,15 +11,24 @@ export async function generateComponentStub({
   userInput = {},
   score = 75
 }) {
-  const safeField = String(activeField || "annualIncome").replace(/[^a-zA-Z0-9_]/g, "");
-  const serializedInitial = JSON.stringify(userInput || {});
+  const cleanedField = String(activeField || "annualIncome").replace(/[^a-zA-Z0-9_]/g, "");
+  const safeField = /^[a-zA-Z_$][a-zA-Z0-9_]*$/.test(cleanedField)
+    ? cleanedField
+    : "annualIncome";
+  const safeInput =
+    userInput && typeof userInput === "object" && !Array.isArray(userInput) ? userInput : {};
+  const serializedInitial = JSON.stringify(safeInput);
   const fieldCount = Array.isArray(formFields) ? formFields.length : 0;
+  const numericScore = Number(score);
+  const safeScore = Number.isFinite(numericScore)
+    ? Math.round(Math.max(0, Math.min(100, numericScore)))
+    : 75;
 
   return `import React, { useState } from "react";
 
 /**
  * [AuraGen Stub Component - Week 1 Placeholder]
- * Triggered for friction field: "${safeField}" (Cognitive Load Score: ${score}/100)
+ * Triggered for friction field: "${safeField}" (Cognitive Load Score: ${safeScore}/100)
  * Original fields tracked: ${fieldCount}
  */
 export default function DynamicFormWizard({ initialValues = ${serializedInitial}, onSubmit = () => {} }) {
@@ -51,7 +60,7 @@ export default function DynamicFormWizard({ initialValues = ${serializedInitial}
           </h2>
         </div>
         <span className="px-3 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
-          Score: ${score}
+          Score: ${safeScore}
         </span>
       </div>
 
