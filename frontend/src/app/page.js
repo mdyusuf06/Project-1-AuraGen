@@ -13,6 +13,7 @@ import GeneratedCodeDrawer from "../components/GeneratedCodeDrawer";
 import DynamicRenderer from "../components/DynamicRenderer";
 import TelemetryDebugPanel from "../components/TelemetryDebugPanel";
 import StateIntegrityOverlay from "../components/StateIntegrityOverlay";
+import GenerationProgress from "../components/GenerationProgress";
 import {
   ErrorBoundary,
   WizardLoadingSkeleton,
@@ -289,6 +290,8 @@ export default function AuraGenDemoPage() {
     isConnected,
     reconnectAttempt,
     nextReconnectDelayMs,
+    isStreaming,
+    streamProgress,
     sendTelemetry,
     sendGenerateRequest,
     sendRevert,
@@ -725,6 +728,21 @@ export default function AuraGenDemoPage() {
               setShowSimplifyingOverlay(false);
               setViewMode("loading");
             }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Real-Time WebSocket Streaming Progress Overlay (component_chunk buffer) */}
+      <AnimatePresence>
+        {isStreaming && !showSimplifyingOverlay && viewMode === "loading" && (
+          <GenerationProgress
+            isVisible={true}
+            activeField={activeField}
+            bufferedBytes={streamProgress.bufferedChars}
+            receivedChunks={streamProgress.receivedChunks}
+            totalChunks={streamProgress.totalChunks}
+            streamId={streamProgress.streamId}
+            onCancel={handleRevertToOriginalForm}
           />
         )}
       </AnimatePresence>
