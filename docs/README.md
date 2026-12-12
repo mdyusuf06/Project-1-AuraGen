@@ -41,7 +41,7 @@
 ## 2. Quick Verification Commands
 
 ```powershell
-# Run all frontend unit tests (70 tests across 7 suites)
+# Run all frontend unit tests (79 tests across 7 suites)
 npm --prefix frontend test
 
 # Run backend WebSocket integration tests (11 tests)

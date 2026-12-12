@@ -320,8 +320,50 @@ console.log("=================================================================")
 }
 
 // -----------------------------------------------------------------------------
+// Test 9: WizardLoadingSkeleton Non-String activeField Resilience
+// -----------------------------------------------------------------------------
+{
+  const nullFieldTree = WizardLoadingSkeleton({ activeField: null });
+  const nullHtml = renderToStaticMarkup(nullFieldTree);
+  assert.ok(nullHtml.includes("Financial Input"), "Null activeField must fall back cleanly to 'Financial Input'");
+
+  const numFieldTree = WizardLoadingSkeleton({ activeField: 12345 });
+  const numHtml = renderToStaticMarkup(numFieldTree);
+  assert.ok(numHtml.includes("Financial Input"), "Non-string activeField must safely fall back without throwing");
+
+  console.log("✅ Test 9 Passed: WizardLoadingSkeleton non-string activeField resilience verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 10: WizardLoadingSkeleton ARIA Status & Busy Attributes
+// -----------------------------------------------------------------------------
+{
+  const skeletonTree = WizardLoadingSkeleton({ activeField: "annualIncome" });
+  assert.equal(skeletonTree.props.role, "status", "Skeleton root must expose role=status");
+  assert.equal(skeletonTree.props["aria-busy"], "true", "Skeleton root must expose aria-busy=true");
+  assert.equal(skeletonTree.props["aria-live"], "polite", "Skeleton root must expose aria-live=polite");
+
+  console.log("✅ Test 10 Passed: WizardLoadingSkeleton ARIA status, busy & live attributes verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 11: WizardLoadingSkeleton Optional Cancel Action Rendering
+// -----------------------------------------------------------------------------
+{
+  const withoutCancelHtml = renderToStaticMarkup(WizardLoadingSkeleton({ activeField: "annualIncome" }));
+  assert.ok(!withoutCancelHtml.includes(">Cancel<"), "Cancel button should omit when onCancel is undefined");
+
+  const withCancelHtml = renderToStaticMarkup(
+    WizardLoadingSkeleton({ activeField: "annualIncome", onCancel: () => {} })
+  );
+  assert.ok(withCancelHtml.includes(">Cancel<"), "Cancel button must render when onCancel callback is provided");
+
+  console.log("✅ Test 11 Passed: WizardLoadingSkeleton optional Cancel action verified");
+}
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 console.log("=================================================================");
-console.log("🎉 All 8 Fallback UI & Graceful Error Handling tests passed cleanly!");
+console.log("🎉 All 11 Fallback UI & Graceful Error Handling tests passed cleanly!");
 console.log("=================================================================");

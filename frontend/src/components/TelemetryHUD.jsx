@@ -63,16 +63,21 @@ export default function TelemetryHUD({
 
   const isThresholdReached = cognitiveLoadScore >= threshold;
 
-  // Velocity variance standard deviation
-  const velocityVariance = metrics.velocityVariance ?? 0;
-  const velocityStdDev = Math.round(Math.sqrt(velocityVariance));
+  // Velocity variance standard deviation (NaN-safe)
+  const rawVariance = Number(metrics.velocityVariance ?? 0);
+  const safeVariance = Number.isFinite(rawVariance) && rawVariance >= 0 ? rawVariance : 0;
+  const velocityStdDev = Math.round(Math.sqrt(safeVariance));
 
-  // Normalized channel percentages (0 - 100)
-  const normVariance = normalizedMetrics.velocityVariance ?? 0;
-  const normHesitation = normalizedMetrics.hesitation ?? 0;
-  const normRageClicks = normalizedMetrics.rageClicks ?? 0;
-  const normClickErrors = normalizedMetrics.clickErrorRate ?? 0;
-  const normDirection = normalizedMetrics.directionChanges ?? 0;
+  // Clamped normalized channel percentages (0 - 100)
+  const clampPct = (v) => {
+    const num = Number(v ?? 0);
+    return Number.isFinite(num) ? Math.max(0, Math.min(100, num)) : 0;
+  };
+  const normVariance = clampPct(normalizedMetrics.velocityVariance);
+  const normHesitation = clampPct(normalizedMetrics.hesitation);
+  const normRageClicks = clampPct(normalizedMetrics.rageClicks);
+  const normClickErrors = clampPct(normalizedMetrics.clickErrorRate);
+  const normDirection = clampPct(normalizedMetrics.directionChanges);
 
   return (
     <div className="relative overflow-hidden bg-[#080B16] text-slate-100 rounded-3xl border border-indigo-500/30 shadow-[0_0_50px_rgba(8,11,22,0.8)] p-5 sm:p-7 mb-8 backdrop-blur-2xl transition-all">
@@ -110,7 +115,7 @@ export default function TelemetryHUD({
             <p className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">
               <span>10s Rolling Window</span>
               <span className="text-slate-600">•</span>
-              <span>Exponential Smoothing (α=0.35)</span>
+              <span>Asymmetric Smoothing (α=0.45/0.65)</span>
               <span className="text-slate-600">•</span>
               <span className="text-cyan-400 font-medium">Real-time Self-Healing</span>
             </p>
@@ -335,6 +340,7 @@ export default function TelemetryHUD({
                   <button
                     key={lvl}
                     type="button"
+                    aria-pressed={threshold === lvl}
                     onClick={() => onThresholdChange(lvl)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
                       threshold === lvl

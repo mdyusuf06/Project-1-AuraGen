@@ -14,13 +14,17 @@ export function WizardLoadingSkeleton({
   loadingMessage = "Preparing your simplified form...",
   onCancel
 }) {
-  const formattedField = activeField
-    ? activeField.replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase())
-    : "Financial Input";
+  const formattedField =
+    typeof activeField === "string" && activeField.trim().length > 0
+      ? activeField.trim().replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase())
+      : "Financial Input";
 
   return React.createElement(
     motion.div,
     {
+      role: "status",
+      "aria-busy": "true",
+      "aria-live": "polite",
       variants: fadeIn,
       initial: "initial",
       animate: "animate",

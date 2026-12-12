@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import React from "react";
 import {
   springTransition,
   smoothTransition,
@@ -12,6 +16,8 @@ import {
   slideInRight,
   formMorphVariant,
   overlayVariant,
+  revertMorphVariant,
+  reviewCardVariant,
   staggerContainer,
   staggerItem
 } from "../src/animation/variants.js";
@@ -128,6 +134,56 @@ console.log("=================================================================")
   console.log("✅ Test 6 Passed: AnimatePresence wrapper and re-exports validated across all paths");
 }
 
+// -----------------------------------------------------------------------------
+// Test 7: SimulatedCursorOverlay AnimatePresence Exit Mounting & ARIA Checks
+// -----------------------------------------------------------------------------
+{
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const overlaySource = fs.readFileSync(
+    path.join(currentDir, "../src/components/SimulatedCursorOverlay.jsx"),
+    "utf-8"
+  );
+  const animatePresenceIdx = overlaySource.indexOf("<AnimatePresence>");
+  const conditionalIdx = overlaySource.indexOf("{isActive && (");
+  assert.ok(animatePresenceIdx !== -1 && conditionalIdx > animatePresenceIdx, "AnimatePresence must wrap conditional rendering so exit animations run");
+  assert.ok(overlaySource.includes('role="status"'), "Overlay must expose role=status");
+  assert.ok(overlaySource.includes('aria-label="Stop telemetry simulation"'), "Stop button must expose accessible aria-label");
+
+  console.log("✅ Test 7 Passed: SimulatedCursorOverlay AnimatePresence exit wrapping & ARIA verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 8: Revert Morph & Review Card Variant Physics Verification
+// -----------------------------------------------------------------------------
+{
+  assert.equal(revertMorphVariant.initial.opacity, 0);
+  assert.equal(revertMorphVariant.animate.opacity, 1);
+  assert.equal(revertMorphVariant.animate.transition.scale.type, "spring");
+  assert.equal(reviewCardVariant.initial.opacity, 0);
+  assert.equal(reviewCardVariant.animate.scale, 1);
+  assert.ok(reviewCardVariant.exit.opacity === 0 && reviewCardVariant.exit.y < 0);
+
+  console.log("✅ Test 8 Passed: revertMorphVariant & reviewCardVariant transition physics verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 9: SlideTransition Variant Selection Across All 4 Directions
+// -----------------------------------------------------------------------------
+{
+  const child = React.createElement("div", null, "Slide Item");
+  const upEl = animationModule.SlideTransition({ transitionKey: "up", direction: "up", children: child });
+  const downEl = animationModule.SlideTransition({ transitionKey: "down", direction: "down", children: child });
+  const leftEl = animationModule.SlideTransition({ transitionKey: "left", direction: "left", children: child });
+  const rightEl = animationModule.SlideTransition({ transitionKey: "right", direction: "right", children: child });
+
+  assert.equal(upEl.props.variant, slideInUp);
+  assert.equal(downEl.props.variant, slideInDown);
+  assert.equal(leftEl.props.variant, slideInLeft);
+  assert.equal(rightEl.props.variant, slideInRight);
+
+  console.log("✅ Test 9 Passed: SlideTransition selects directional variants cleanly across all 4 axes");
+}
+
 console.log("\n=================================================================");
-console.log("🎉 All 6 Animation Module Unit Tests Passed Successfully!");
+console.log("🎉 All 9 Animation Module Unit Tests Passed Successfully!");
 console.log("=================================================================");

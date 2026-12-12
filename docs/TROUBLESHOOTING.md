@@ -151,7 +151,7 @@ Running `npm test` prints:
 ```
 
 ### Explanation
-This is an informational warning emitted by Node.js when ES module syntax (`import`/`export`) is used inside files ending in `.js` within a package whose `package.json` omits `"type": "module"`. Node.js automatically detects the ES syntax, reparses the module, and executes all tests with 100% fidelity. All 81 test cases (`70` frontend + `11` backend) pass cleanly.
+This is an informational warning emitted by Node.js when ES module syntax (`import`/`export`) is used inside files ending in `.js` within a package whose `package.json` omits `"type": "module"`. Node.js automatically detects the ES syntax, reparses the module, and executes all tests with 100% fidelity. All 90 test cases (`79` frontend + `11` backend) pass cleanly.
 
 ---
 

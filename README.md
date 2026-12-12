@@ -151,7 +151,7 @@ Project-1-AuraGen/
     │   │   └── wsService.js                   # WebSocket transport with exponential backoff
     │   └── utils/
     │       └── telemetrySimulator.js          # Confused/Calm simulation & CSV exporter
-    └── tests/                                 # Frontend test suites (70 tests across 7 files)
+    └── tests/                                 # Frontend test suites (79 tests across 7 files)
         ├── accessibilityAndDebug.test.mjs
         ├── animation.test.mjs
         ├── fallback.test.mjs
@@ -292,10 +292,10 @@ AuraGen enforces a fast-processing mandate: the complete end-to-end user assista
 
 ## 🧪 Comprehensive Automated Test Matrix
 
-AuraGen maintains **81 passing tests** across frontend and backend (`70` frontend + `11` backend):
+AuraGen maintains **90 passing tests** across frontend and backend (`79` frontend + `11` backend):
 
 ```bash
-# Run all frontend test suites (70 tests)
+# Run all frontend test suites (79 tests)
 npm --prefix frontend test
 
 # Run backend WebSocket integration suite (11 tests)
@@ -308,12 +308,12 @@ npm --prefix frontend run build
 | Suite | Tests | Description |
 | :--- | :--- | :--- |
 | `frontend/tests/telemetry.test.mjs` | 21 | Weights, metric normalization, `NaN`/alpha sanitization, score clamping, simulator profiles (`getStats`), RFC-4180 CSV export, gauge/chart safety & ARIA checks, minimum activity gate, 60s cooldown, WebSocket schema compliance. |
-| `frontend/tests/animation.test.mjs` | 6 | Spring physics parameters, fade variants, scale down variant (`scale: 0.94`), directional slide offsets ($+36\text{px} / -36\text{px}$). |
+| `frontend/tests/animation.test.mjs` | 9 | Spring physics parameters, fade variants, scale down variant (`scale: 0.94`), directional slide offsets ($+36\text{px} / -36\text{px}$), `SlideTransition` 4-axis selection, `SimulatedCursorOverlay` `AnimatePresence` exit wrapping, `revertMorphVariant` & `reviewCardVariant`. |
 | `frontend/tests/morphAnimation.test.mjs` | 9 | Calibrated 350ms form exit duration, wizard spring entrance, direction-aware step navigation, `prefers-reduced-motion` suppression, `SimplifyingOverlay` dialog ARIA & Step 1 positive income checks, stagger variants. |
-| `frontend/tests/fallback.test.mjs` | 8 | Shimmer loading skeleton wave rendering, privacy-safe ErrorBoundary exception catching, user recovery actions, dark-theme prebuilt template contrast & `htmlFor` binding, registry validation. |
+| `frontend/tests/fallback.test.mjs` | 11 | Shimmer loading skeleton wave rendering & `role="status"`/`aria-busy` attributes, non-string `activeField` safety, privacy-safe ErrorBoundary exception catching, user recovery actions, dark-theme prebuilt template contrast & `htmlFor` binding, registry validation. |
 | `frontend/tests/fallbackTimeout.test.mjs` | 12 | 4-second generation timeout, invalid `timeoutMs` fallback, prebuilt template resolution, timeout cancellation, late component suppression, `validation_failed` & `fallback` directive handling, connection drop fallback. |
 | `frontend/tests/formRevert.test.mjs` | 8 | Full 21-field round-trip state preservation, multi-switch stability, `{ type: "revert" }` protocol dispatch, schema completeness, `Infinity`/calendar rollover validation, conditional employment rules. |
-| `frontend/tests/accessibilityAndDebug.test.mjs` | 6 | Reduced motion accessibility adaptations, null-safe `getAccessibleVariant`, ARIA live announcements, `TelemetryDebugPanel` ARIA tablist & pill rendering, `AnimatedTransition` wrappers. |
+| `frontend/tests/accessibilityAndDebug.test.mjs` | 9 | Reduced motion accessibility adaptations, null-safe `getAccessibleVariant`, ARIA live announcements, `TelemetryDebugPanel` ARIA tablist & pill rendering, `FinancialForm` `aria-describedby`/`role="alert"`, `GeneratedCodeDrawer` `Escape` & dialog ARIA, `TelemetryHUD` `NaN`-safe variance & `aria-pressed`. |
 | `backend/tests/test-ws-server.js` | 11 | HTTP `/health` & 404 checks, WebSocket handshake, schema & optional metric validation, low-score logging, threshold breach code generation, cooldown suppression, `revert` acknowledgement, stub/service sanitization. |
 
 ---

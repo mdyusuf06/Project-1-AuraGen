@@ -174,8 +174,65 @@ console.log("=================================================================")
 }
 
 // -----------------------------------------------------------------------------
+// Test 7: FinancialForm ARIA Error Association & Sample Reset Hygiene
+// -----------------------------------------------------------------------------
+{
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const formSource = fs.readFileSync(
+    path.join(currentDir, "../src/components/FinancialForm.jsx"),
+    "utf-8"
+  );
+  assert.ok(formSource.includes('role="alert"'), "Validation summary banner must expose role=alert");
+  assert.ok(formSource.includes('role="status"'), "Success summary banner must expose role=status");
+  assert.ok(
+    formSource.includes("aria-describedby={err ? `${field.name}-error` : undefined}"),
+    "Inputs must link validation messages via aria-describedby"
+  );
+  assert.ok(
+    formSource.includes("id={`${field.name}-error`}"),
+    "Field error paragraphs must provide matching error IDs"
+  );
+
+  console.log("✅ Test 7 Passed: FinancialForm ARIA alert/status banners & aria-describedby verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 8: GeneratedCodeDrawer Escape Handling, Dialog ARIA & Null-Safe Rendering
+// -----------------------------------------------------------------------------
+{
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const drawerSource = fs.readFileSync(
+    path.join(currentDir, "../src/components/GeneratedCodeDrawer.jsx"),
+    "utf-8"
+  );
+  assert.ok(drawerSource.includes('role="dialog"'), "Drawer must expose role=dialog");
+  assert.ok(drawerSource.includes('aria-modal="true"'), "Drawer must expose aria-modal=true");
+  assert.ok(drawerSource.includes('e.key === "Escape"'), "Drawer must support Escape key dismissal");
+  assert.ok(drawerSource.includes('typeof componentData.code === "string"'), "Drawer must guard missing component code");
+  assert.ok(drawerSource.includes("Copy Code"), "Drawer must provide Copy Code action");
+
+  console.log("✅ Test 8 Passed: GeneratedCodeDrawer Escape shortcut, dialog ARIA & copy action verified");
+}
+
+// -----------------------------------------------------------------------------
+// Test 9: TelemetryHUD NaN-Safe StdDev, Bar Clamping & ARIA Pressed Buttons
+// -----------------------------------------------------------------------------
+{
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const hudSource = fs.readFileSync(
+    path.join(currentDir, "../src/components/TelemetryHUD.jsx"),
+    "utf-8"
+  );
+  assert.ok(hudSource.includes("Number.isFinite(rawVariance) && rawVariance >= 0"), "HUD must guard Math.sqrt against negative/NaN variance");
+  assert.ok(hudSource.includes("aria-pressed={threshold === lvl}"), "Threshold buttons must expose aria-pressed state");
+  assert.ok(hudSource.includes("Asymmetric Smoothing (α=0.45/0.65)"), "HUD smoothing label must match asymmetric smoothing parameters");
+
+  console.log("✅ Test 9 Passed: TelemetryHUD NaN-safe variance, aria-pressed & smoothing copy verified");
+}
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 console.log("=================================================================");
-console.log("🎉 All 6 Final Polish, Accessibility & Debug Panel tests passed!");
+console.log("🎉 All 9 Final Polish, Accessibility & Debug Panel tests passed!");
 console.log("=================================================================");

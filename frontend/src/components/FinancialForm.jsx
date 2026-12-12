@@ -122,6 +122,9 @@ export default function FinancialForm({
     };
     setValues(sample);
     setErrors({});
+    setTouched({});
+    setSubmitAttempted(false);
+    setSubmittedData(null);
     onFormValuesChange?.(sample);
   };
 
@@ -170,7 +173,11 @@ export default function FinancialForm({
 
       {/* Validation Error Banner */}
       {submitAttempted && errorCount > 0 && (
-        <div className="mx-6 mt-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="mx-6 mt-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm"
+        >
           <strong className="font-semibold">
             Submission blocked: {errorCount} field{errorCount > 1 ? "s" : ""} require correction.
           </strong>{" "}
@@ -180,7 +187,11 @@ export default function FinancialForm({
 
       {/* Submission Success Banner */}
       {submittedData && (
-        <div className="mx-6 mt-5 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm">
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-6 mt-5 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm"
+        >
           <strong className="font-semibold block">
             Application validated and ready for underwriting!
           </strong>
@@ -250,6 +261,7 @@ export default function FinancialForm({
                           onChange={handleFieldChange}
                           onBlur={handleFieldBlur}
                           aria-invalid={Boolean(err)}
+                          aria-describedby={err ? `${field.name}-error` : undefined}
                           className={baseInputClass}
                         >
                           {field.options.map((opt) => (
@@ -272,12 +284,15 @@ export default function FinancialForm({
                           onChange={handleFieldChange}
                           onBlur={handleFieldBlur}
                           aria-invalid={Boolean(err)}
+                          aria-describedby={err ? `${field.name}-error` : undefined}
                           className={baseInputClass}
                         />
                       )}
 
                       {err ? (
-                        <p className="text-xs text-rose-600 font-medium">{err}</p>
+                        <p id={`${field.name}-error`} className="text-xs text-rose-600 font-medium">
+                          {err}
+                        </p>
                       ) : (
                         field.helpText && (
                           <p className="text-[11px] text-slate-500">{field.helpText}</p>

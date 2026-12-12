@@ -232,19 +232,19 @@ AuraGen employs a futuristic, high-contrast dark SaaS aesthetic:
 
 ## 7. Automated Test Matrix & Verification Coverage
 
-The frontend verification suite comprises **70 passing tests across 7 test suites** (plus 11 backend tests, totaling 81 tests):
+The frontend verification suite comprises **79 passing tests across 7 test suites** (plus 11 backend tests, totaling 90 tests):
 
 | Test Suite File | Test Count | Key Invariants Verified |
 | :--- | :--- | :--- |
 | `tests/telemetry.test.mjs` | **21** | Calibrated weights sum to 100, metric normalization bounds $[0, 100]$, `NaN`/malformed weight & `alpha` sanitization, score clamping, confused vs calm simulator distinction ($\Delta \ge 50\text{ pts}$), simulator `getStats()`, RFC-4180 CSV export, gauge `role="meter"` & chart `NaN` guards, minimum activity gate, 60s cooldown suppression, WebSocket payload schema validation. |
-| `tests/animation.test.mjs` | **6** | Spring transition physics, fade in/out variants, scale down variant (`scale: 0.94`), directional slide offsets ($+36\text{px} / -36\text{px}$), form morph and overlay variants, AnimatePresence wrapper re-exports. |
+| `tests/animation.test.mjs` | **9** | Spring transition physics, fade in/out variants, scale down variant (`scale: 0.94`), directional slide offsets ($+36\text{px} / -36\text{px}$), `SlideTransition` 4-axis variant routing, `SimulatedCursorOverlay` `AnimatePresence` exit wrapping, `revertMorphVariant` & `reviewCardVariant`, AnimatePresence wrapper re-exports. |
 | `tests/morphAnimation.test.mjs` | **9** | 350ms form exit duration (within 300–400ms spec), wizard spring slide entrance, overlay animation & `role="dialog"` ARIA semantics, direction-aware step navigation, `prefers-reduced-motion` suppression, Step 1 positive income validation, stagger variants, input preservation across steps. |
-| `tests/fallback.test.mjs` | **8** | Shimmer loading skeleton wave rendering, ErrorBoundary exception catching, suppression of internal error stack traces, retry action verification, dark-theme prebuilt template contrast & `htmlFor` labels, `registerFallbackTemplate` validation. |
+| `tests/fallback.test.mjs` | **11** | Shimmer loading skeleton wave rendering, `role="status"`/`aria-busy` attributes & non-string `activeField` safety, ErrorBoundary exception catching, suppression of internal error stack traces, retry action verification, dark-theme prebuilt template contrast & `htmlFor` labels, `registerFallbackTemplate` validation. |
 | `tests/fallbackTimeout.test.mjs` | **12** | 4,000ms generation timeout constant, invalid `timeoutMs` constructor fallback, prebuilt template resolution, timeout fallback trigger, timer cancellation upon successful generation, late component suppression post-fallback, `validation_failed` & `fallback` directive handling, connection drop fallback, clean timer disposal. |
 | `tests/formRevert.test.mjs` | **8** | Full round-trip preservation of all 21 form fields upon revert, multiple back-and-forth switches without value regression, `revertMorphVariant` spring parameters, `{ type: "revert" }` protocol dispatch, schema completeness, `Infinity`/calendar rollover rejection, conditional employment rules, `validateAllFields(null)` resilience. |
-| `tests/accessibilityAndDebug.test.mjs` | **6** | `prefers-reduced-motion` variant transformation, null-safe `getAccessibleVariant`, ARIA transition announcement string generation, `TelemetryDebugPanel` semantic rendering, ARIA `tablist`/`tab` semantics, `AnimatedTransition` wrappers. |
+| `tests/accessibilityAndDebug.test.mjs` | **9** | `prefers-reduced-motion` variant transformation, null-safe `getAccessibleVariant`, ARIA transition announcement string generation, `TelemetryDebugPanel` semantic rendering & ARIA `tablist`/`tab` semantics, `FinancialForm` `aria-describedby`/`role="alert"`, `GeneratedCodeDrawer` `Escape` & dialog ARIA, `TelemetryHUD` `NaN`-safe variance & `aria-pressed`, `AnimatedTransition` wrappers. |
 | **Backend Integration Suite** | **11** | HTTP `/health` & 404 JSON checks, WebSocket handshake, schema & optional metric validation, low-score logging, threshold breach code generation, cooldown suppression, `revert` acknowledgement, `codeGenStub`/`codeGenService` sanitization. |
-| **Total Automated Tests** | **81** | **100% Passing Status (70 Frontend + 11 Backend)** |
+| **Total Automated Tests** | **90** | **100% Passing Status (79 Frontend + 11 Backend)** |
 
 ---
 
